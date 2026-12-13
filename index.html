@@ -11,6 +11,10 @@
 
 <body>
 
+    <svg id="home-btn" class="home-btn" viewBox="0 0 24 24" width="30" title="Home" onclick="openHome()">
+        <path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z" />
+    </svg>
+
     <svg id="sidebar-toggle" class="toggle-arrow" viewBox="0 0 24 24" width="35"
         onclick="document.getElementById('sidebar').classList.toggle('hidden'), this.classList.toggle('collapsed');">
         <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z" />
@@ -129,6 +133,117 @@
                 <svg class="random" id="randomsong" viewBox="0 0 24 24" onclick="randomSong()">
                     <path
                         d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm10 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm-5-5c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm5-5c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- ================= HOME VIEW ================= -->
+        <div id="home-view" class="app-view">
+            <div class="view-head">
+                <div>
+                    <h1 class="view-title">HOME</h1>
+                    <p class="view-sub" id="home-sub">Loading library...</p>
+                </div>
+                <div class="view-actions">
+                    <button class="app-btn" onclick="openTagsModal()">Album data</button>
+                    <button class="app-btn" onclick="openAllSongs()">All songs</button>
+                    <button class="app-btn" onclick="randomSong(); closeHome()">Shuffle</button>
+                    <button class="app-btn ghost" onclick="closeHome()">&#9654; Player</button>
+                </div>
+            </div>
+            <div class="home-search-wrap">
+                <input type="search" id="home-search-input" autocomplete="off"
+                    placeholder="Search songs, artists and albums...">
+            </div>
+            <div class="view-scroll">
+                <div id="home-sections">
+                <section class="home-block">
+                    <div class="block-head">
+                        <h2>GENRES</h2>
+                        <span class="block-meta">Grouped by folder</span>
+                    </div>
+                    <div id="home-genres" class="card-grid"></div>
+                </section>
+                <section class="home-block">
+                    <div class="block-head">
+                        <h2>PLAYLISTS</h2>
+                        <button class="app-btn ghost small" onclick="openFavModal()">+ New</button>
+                    </div>
+                    <div id="home-playlists" class="card-row"></div>
+                </section>
+                <section class="home-block">
+                    <div class="block-head">
+                        <h2>WEB RADIO</h2>
+                        <button class="app-btn ghost small" onclick="addCustomRadio()">+ Station</button>
+                    </div>
+                    <div id="home-radio" class="card-row"></div>
+                </section>
+                </div>
+
+                <div id="home-results">
+                    <section class="home-block">
+                        <div class="block-head">
+                            <h2>SONGS</h2>
+                            <span class="block-meta" id="res-songs-meta"></span>
+                        </div>
+                        <div id="res-songs"></div>
+                    </section>
+                    <section class="home-block">
+                        <div class="block-head">
+                            <h2>ARTISTS</h2>
+                            <span class="block-meta" id="res-artists-meta"></span>
+                        </div>
+                        <div id="res-artists" class="card-grid"></div>
+                    </section>
+                    <section class="home-block">
+                        <div class="block-head">
+                            <h2>ALBUMS</h2>
+                            <span class="block-meta" id="res-albums-meta"></span>
+                        </div>
+                        <div id="res-albums" class="card-grid"></div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= BROWSE VIEW ================= -->
+        <div id="browse-view" class="app-view">
+            <div class="view-head">
+                <button class="app-btn ghost" onclick="closeBrowse()">&#8592; Back</button>
+                <div>
+                    <h1 class="view-title" id="browse-title">Songs</h1>
+                    <p class="view-sub" id="browse-sub"></p>
+                </div>
+                <div class="view-actions">
+                    <button class="app-btn" onclick="playAllBrowse()">&#9654; Play all</button>
+                </div>
+            </div>
+            <div id="browse-list" class="browse-list"></div>
+        </div>
+
+        <!-- ================= MINI PLAYER ================= -->
+        <div id="mini-player">
+            <div id="mini-progress" onclick="miniSeek(event)">
+                <div id="mini-fill"></div>
+            </div>
+            <img id="mini-cover" src="alt.png" title="Open player" onclick="showPlayerView()">
+            <div class="mini-text" onclick="showPlayerView()">
+                <div id="mini-title">Nothing playing</div>
+                <div id="mini-artist"></div>
+            </div>
+            <div class="mini-time" id="mini-time"></div>
+            <div class="mini-actions">
+                <svg class="mini-btn" viewBox="0 0 24 24" title="Previous" onclick="playPrev()">
+                    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                </svg>
+                <svg class="mini-btn" id="mini-play" viewBox="0 0 24 24" title="Play / Pause" onclick="togglePlay()">
+                    <path id="mini-play-icon" d="M8 5v14l11-7z" />
+                </svg>
+                <svg class="mini-btn" viewBox="0 0 24 24" title="Next" onclick="playNext()">
+                    <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                </svg>
+                <svg class="mini-btn" id="mini-like" viewBox="0 0 24 24" title="Like" onclick="toggleLikeCurrent()">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                 </svg>
             </div>
         </div>
@@ -254,6 +369,21 @@
     </main>
 </div>
 
+
+<!-- Album data Modal -->
+    <div id="tags-modal" class="modal">
+        <div class="modal-content" style="max-width: 620px;">
+            <span class="close" onclick="closeTagsModal()">&times;</span>
+            <h2 style="color: var(--red);">ALBUM DATA</h2>
+            <p class="tags-hint">Fills missing covers, albums, artists, years and titles from iTunes.</p>
+            <div id="tags-status" class="tags-status"></div>
+            <div id="tags-list" class="tags-list"></div>
+            <div class="tags-actions">
+                <button class="dl-confirm-btn" id="tags-scan-btn" onclick="startTagScan()">SCAN</button>
+                <button class="dl-confirm-btn" id="tags-apply-btn" onclick="applyTagFixes()" style="display:none;">APPLY</button>
+            </div>
+        </div>
+    </div>
 
 <!-- Downloader Modal -->
     <div id="dl-modal" class="modal">
@@ -387,6 +517,7 @@
     <script src="app/menu.js"></script>
     <script src="app/radio.js"></script>
     <script src="app/plugins.js"></script>
+    <script src="app/home.js"></script>
 </body>
 
 </html>

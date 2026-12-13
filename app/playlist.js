@@ -1,5 +1,6 @@
 let filteredPlaylist = [];
 let currentFavTracks = [];
+let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und "Previous"
 
 function setPlaylistLoading(isLoading) {
     const loader = document.getElementById('playlist-loader');
@@ -15,6 +16,7 @@ function setPlaylistLoading(isLoading) {
 
 function getActivePlaylist() {
     if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return currentFavTracks;
+    if (homeActiveTracks.length > 0) return homeActiveTracks;
     if (filteredPlaylist.length > 0) return filteredPlaylist;
     return playlist;
 }
@@ -45,7 +47,7 @@ function renderPlaylist(files) {
         const coverSrc = f.cover && f.cover !== "" ? f.cover : 'alt.png';
         const escapedPath = f.path.replace(/\\/g, '\\\\');
         return `
-        <div class="playlist-item" id="item-${i}" onclick="selectTrack(${i})" oncontextmenu="showPlaylistContextMenu(event, ${i})">
+        <div class="playlist-item" id="item-${i}" onclick="selectTrackFromSidebar(${i})" oncontextmenu="showPlaylistContextMenu(event, ${i})">
             <img class="pl-cover-mini" src="${coverSrc}" onerror="this.src='alt.png'">
             <div class="pl-text-container">
                 <div class="pl-title">${f.name || f.filename}</div>
@@ -57,6 +59,14 @@ function renderPlaylist(files) {
         </div>
         `;
     }).join('');
+
+    window.dispatchEvent(new Event('library-updated'));
+}
+
+// Klick in der Seitenleiste beendet die Genre-Auswahl
+function selectTrackFromSidebar(i) {
+    homeActiveTracks = [];
+    selectTrack(i);
 }
 
 function applySearchFilter(term) {

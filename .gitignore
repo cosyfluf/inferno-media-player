@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .cache
+presence_debug.log
 *.tmp
 start.bat
 ffmpeg.exe
