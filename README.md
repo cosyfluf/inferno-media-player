@@ -35,7 +35,7 @@ The player features a real-time audio visualizer, seamless video support, and an
 *   **Integrated YouTube Downloader:**
     *   **Normal Mode:** Fast YouTube-to-MP3 conversion.
     *   **Detailed Mode:** Uses the **Spotify API** to fetch official album covers and tags.
-*   **Persistent Storage:** Saves your music folder, API credentials, and custom playlists in `config.json` and `favourites.json`.
+*   **Persistent Storage:** Saves your music folder, API credentials, and custom playlists in `data/config.json` and `data/favourites.json`.
 
 ---
 
@@ -46,18 +46,18 @@ The player features a real-time audio visualizer, seamless video support, and an
 *   **Presence:** `pypresence` for Discord Rich Presence integration.
 *   **Metadata:** `mutagen` for ID3 tagging.
 *   **Frontend:** HTML5, CSS3, Vanilla JavaScript.
-*   **Database:** JSON-based persistent storage (`config.json`, `favourites.json`).
+*   **Database:** JSON-based persistent storage (`data/config.json`, `data/favourites.json`).
 *   **Server:** Internal Python range-request server for high-performance media streaming.
 
 ---
 
 ## ⚙️ Configuration (Spotify & Discord)
 
-To use the **"Detailed Version"** in the downloader and enable Discord Rich Presence with covers, provide your credentials in the `config.json`.
+To use the **"Detailed Version"** in the downloader and enable Discord Rich Presence with covers, provide your credentials in the `data/config.json`.
 
 1.  **Spotify:** Visit the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) to get a **Client ID** and **Client Secret**.
 2.  **Discord:** The application uses a default Client ID (`1471223610315247616`) for the Inferno presence.
-3.  Create/Edit `config.json` in the root folder:
+3.  Create/Edit `data/config.json`:
 
 ### `config.json` Example:
 ```json

@@ -61,18 +61,21 @@ if not DISCORD_CLIENT_ID and DISCORD_BOT_TOKEN:
         pass
 
 # --- CONFIGURATION ---
-CONFIG_FILE = Path(__file__).parent / "config.json"
-STATIONS_FILE = Path(__file__).parent / "stations_config.json"
+BASE_DIR = Path(__file__).parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+CONFIG_FILE = DATA_DIR / "config.json"
+STATIONS_FILE = DATA_DIR / "stations_config.json"
 window = None 
 
 #---FAVOURITES STORAGE---
-FAV_FILE = Path(__file__).parent / "favourites.json"
+FAV_FILE = DATA_DIR / "favourites.json"
 
 #---LISTEN HISTORY (fuer Vorschlaege auf Home)---
-HISTORY_FILE = Path(__file__).parent / "history.json"
+HISTORY_FILE = DATA_DIR / "history.json"
 
 #---USER ALBUMS (vom Nutzer selbst gebaute Alben)---
-ALBUMS_FILE = Path(__file__).parent / "albums.json"
+ALBUMS_FILE = DATA_DIR / "albums.json"
 
 def image_file_data_url(path):
     """Liest ein Bild und gibt es als data URL zurueck (fuer Alben-Cover)."""
@@ -745,7 +748,7 @@ class DiscordManager:
         if self._fallback_image:
             return self._fallback_image
         try:
-            logo = Path(__file__).parent / "alt.png"
+            logo = BASE_DIR / "ui" / "alt.png"
             if logo.exists():
                 self._fallback_image = upload_cover_to_public_host("image/png", logo.read_bytes())
         except:
@@ -1893,7 +1896,7 @@ def run():
     api.start_plugin_watch()
     window = webview.create_window(
         'Inferno Media Player', 
-        'index.html', 
+        'ui/index.html', 
         js_api=api, 
         width=1200, 
         height=850, 

@@ -8,3 +8,4 @@ start.bat
 ffmpeg.exe
 ffplay.exe
 ffprobe.exe
+history.json
