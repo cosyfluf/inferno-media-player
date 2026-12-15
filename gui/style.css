@@ -362,6 +362,34 @@
             text-overflow: ellipsis;
         }
 
+        .sidebar-scope-head {
+            align-items: center;
+            gap: 6px;
+            padding: 0 14px 8px;
+        }
+
+        .sidebar-scope-head .sidebar-album-label {
+            padding: 0;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-scope-back {
+            cursor: pointer;
+            color: var(--red);
+            font-size: 16px;
+            line-height: 1;
+            padding: 0 2px;
+        }
+
+        /* Bei Album/Liste in der Seitenleiste: nur die Songliste zeigen */
+        #sidebar.scope-active #radio-section,
+        #sidebar.scope-active #library-header,
+        #sidebar.scope-active #favourites-list,
+        #sidebar.scope-active #local-files-header {
+            display: none;
+        }
+
         .loader-container {
             text-align: center;
             padding: 40px 10px;

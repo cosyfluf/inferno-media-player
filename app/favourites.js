@@ -213,6 +213,11 @@ async function viewFavourite(id) {
     }
 
     currentFavTracks = tracks;
+    if (typeof clearSidebarAlbumScope === 'function') clearSidebarAlbumScope();
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.add('scope-active');
+    if (typeof setSidebarAlbumLabel === 'function') setSidebarAlbumLabel(fav.name, 'Playlist');
+    if (typeof sidebarTracks !== 'undefined') sidebarTracks = tracks;
     renderFavouriteTracks(tracks, fav.id);
 }
 
@@ -258,6 +263,6 @@ async function backToLocalFiles() {
 
     setPlaylistLoading(true);
     const files = await window.pywebview.api.scan_folder();
-    if (files) renderPlaylist(files);
+    if (Array.isArray(files)) renderPlaylist(files);
     setPlaylistLoading(false);
 }

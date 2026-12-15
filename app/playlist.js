@@ -2,7 +2,7 @@ let filteredPlaylist = [];
 let currentFavTracks = [];
 let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und "Previous"
 let sidebarTracks = []; // Songs, die gerade in der Seitenleiste stehen
-let sidebarAlbumScope = null; // { title, tracks } wenn nur das aktuelle Album angezeigt wird
+let sidebarAlbumScope = null; // { title, kind, tracks } wenn nur das aktuelle Album oder die aktuelle Liste angezeigt wird
 
 function sidebarPathKey(path) { return String(path || '').replace(/\\/g, '/'); }
 
@@ -11,15 +11,18 @@ function sidebarAttr(text) {
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function setSidebarAlbumLabel(title) {
+function setSidebarAlbumLabel(title, kind) {
     const label = document.getElementById('sidebar-album-label');
+    const head = document.getElementById('sidebar-scope-head');
     if (!label) return;
     if (title) {
-        label.textContent = 'ALBUM \u00b7 ' + title;
-        label.style.display = 'block';
+        label.textContent = String(kind || 'Album').toUpperCase() + ' \u00b7 ' + title;
+        if (head) head.style.display = 'flex';
+        else label.style.display = 'block';
     } else {
         label.textContent = '';
-        label.style.display = 'none';
+        if (head) head.style.display = 'none';
+        else label.style.display = 'none';
     }
 }
 
@@ -48,7 +51,7 @@ function getActivePlaylist() {
 function refreshPlaylist() {
     setPlaylistLoading(true);
     callApi('scan_folder').then(files => {
-        if (files) {
+        if (Array.isArray(files)) {
             renderPlaylist(files);
             applySearchFilter(document.getElementById('search-input').value);
         }
@@ -59,12 +62,14 @@ function refreshPlaylist() {
 window.addEventListener('pywebviewready', async () => {
     setPlaylistLoading(true);
     const files = await callApi('scan_folder');
-    if (files) renderPlaylist(files);
+    if (Array.isArray(files)) renderPlaylist(files);
     setPlaylistLoading(false);
 });
 
 function renderSidebarItems(tracks, mode) {
     sidebarTracks = tracks || [];
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.toggle('scope-active', mode === 'album');
     const container = document.getElementById('playlist');
     if (!container) return;
     container.innerHTML = sidebarTracks.map((f, i) => {
@@ -76,7 +81,7 @@ function renderSidebarItems(tracks, mode) {
         const ctx = mode === 'album' ? '' : ` oncontextmenu="showPlaylistContextMenu(event, ${i})"`;
         return `
         <div class="playlist-item" id="${itemId}" data-path="${dataPath}" onclick="${click}"${ctx}>
-            <img class="pl-cover-mini" src="${coverSrc}" onerror="this.src='alt.png'">
+            <img class="pl-cover-mini" loading="lazy" src="${coverSrc}" onerror="this.src='alt.png'">
             <div class="pl-text-container">
                 <div class="pl-title">${f.name || f.filename}</div>
                 <div class="pl-artist">${f.artist || 'Unknown Artist'}</div>
@@ -93,12 +98,13 @@ function renderSidebarItems(tracks, mode) {
 }
 
 function renderPlaylist(files) {
+    if (!Array.isArray(files)) return;
     playlist = files;
     if (sidebarAlbumScope) {
         refreshSidebarAlbumScope();
         homeActiveTracks = sidebarAlbumScope.tracks.slice();
         renderSidebarItems(sidebarAlbumScope.tracks, 'album');
-        setSidebarAlbumLabel(sidebarAlbumScope.title);
+        setSidebarAlbumLabel(sidebarAlbumScope.title, sidebarAlbumScope.kind);
     } else {
         renderSidebarItems(playlist, 'library');
         setSidebarAlbumLabel('');
@@ -114,16 +120,18 @@ function refreshSidebarAlbumScope() {
         .map(t => byPath.get(sidebarPathKey(t.path)) || t);
 }
 
-function setSidebarAlbumScope(tracks, title, updateActive) {
+function setSidebarAlbumScope(tracks, title, updateActive, kind) {
     if (!tracks || tracks.length === 0) return;
-    sidebarAlbumScope = { title: title || '', tracks: tracks.slice() };
+    sidebarAlbumScope = { title: title || '', kind: kind || 'Album', tracks: tracks.slice() };
     if (updateActive !== false) homeActiveTracks = sidebarAlbumScope.tracks.slice();
     renderSidebarItems(sidebarAlbumScope.tracks, 'album');
-    setSidebarAlbumLabel(sidebarAlbumScope.title);
+    setSidebarAlbumLabel(sidebarAlbumScope.title, sidebarAlbumScope.kind);
 }
 
 function clearSidebarAlbumScope() {
     sidebarAlbumScope = null;
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('scope-active');
     setSidebarAlbumLabel('');
 }
 
@@ -151,7 +159,7 @@ function scopeSidebarToTrackAlbum(track) {
         matches = playlist.filter(t => String(t.album || '').trim().toLowerCase() === albumKey);
     }
     if (matches.length === 0) matches = [track];
-    setSidebarAlbumScope(matches, album);
+    setSidebarAlbumScope(matches, album, true, 'Album');
 }
 
 function markActiveSidebarTrack(path) {

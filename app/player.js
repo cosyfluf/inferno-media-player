@@ -251,6 +251,7 @@ function selectTrackByList(list, idx) {
 }
 
 function playTrackByPath(path) {
+    if (typeof recordListen === 'function') recordListen({ path: path });
     callApi('get_metadata', path).then(meta => {
         if (meta) playMedia(meta);
     });
@@ -317,6 +318,7 @@ async function selectTrack(i) {
     if (i < 0 || i >= playlist.length) return;
     index = i;
     const track = playlist[i];
+    if (typeof recordListen === 'function') recordListen(track);
 
     // Seitenleiste: nur die Songs vom aktuellen Album zeigen
     if (!(typeof isViewingFavourite !== 'undefined' && isViewingFavourite) &&
@@ -352,6 +354,7 @@ async function selectFavTrack(favIdx) {
     if (globalIdx >= 0) {
         selectTrack(globalIdx);
     } else {
+        if (typeof recordListen === 'function') recordListen(track);
         const meta = await callApi('get_metadata', track.path);
         if (meta) playMedia(meta);
     }

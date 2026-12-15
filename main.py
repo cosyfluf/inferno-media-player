@@ -68,6 +68,9 @@ window = None
 #---FAVOURITES STORAGE---
 FAV_FILE = Path(__file__).parent / "favourites.json"
 
+#---LISTEN HISTORY (fuer Vorschlaege auf Home)---
+HISTORY_FILE = Path(__file__).parent / "history.json"
+
 #---USER ALBUMS (vom Nutzer selbst gebaute Alben)---
 ALBUMS_FILE = Path(__file__).parent / "albums.json"
 
@@ -665,6 +668,29 @@ class MediaHandler(SimpleHTTPRequestHandler):
     """Handles local file streaming with support for Range requests."""
     def do_GET(self):
         parsed_url = urllib.parse.urlparse(self.path)
+        if parsed_url.path == '/cover':
+            params = urllib.parse.parse_qs(parsed_url.query)
+            file_path = params.get('path', [None])[0]
+            if file_path and os.path.isfile(file_path):
+                try:
+                    found = find_cover(file_path)
+                except Exception:
+                    found = None
+                if found and found[0]:
+                    data, mime = found
+                    try:
+                        self.send_response(200)
+                        self.send_header('Access-Control-Allow-Origin', '*')
+                        self.send_header('Content-Type', mime or image_mime(data))
+                        self.send_header('Content-Length', str(len(data)))
+                        self.send_header('Cache-Control', 'public, max-age=3600')
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                    except Exception:
+                        pass
+            self.send_error(404)
+            return
         if parsed_url.path == '/media':
             params = urllib.parse.parse_qs(parsed_url.query)
             file_path = params.get('path', [None])[0]
@@ -992,20 +1018,24 @@ class Api:
 
     def _scan_single(self, file_path):
         try:
-            meta = self.get_metadata(file_path, update_discord=False)
+            meta = self.get_metadata(file_path, update_discord=False, embed_cover=False)
+            has_cover = meta.pop("_has_cover", False)
             return {
                 "name": meta["title"],
                 "artist": meta["artist"],
                 "album": meta["album"],
                 "path": file_path,
-                "cover": meta["cover"],
+                "cover": self.get_cover_url(file_path) if has_cover else "",
                 "duration": meta["duration"],
                 "filename": str(Path(file_path).name)
             }
         except:
             return None
 
-    def get_metadata(self, file_path, update_discord=True):
+    def get_cover_url(self, file_path):
+        return f"http://127.0.0.1:{self.port}/cover?path={urllib.parse.quote(str(file_path))}"
+
+    def get_metadata(self, file_path, update_discord=True, embed_cover=True):
         path_str = file_path
         base_name = os.path.splitext(os.path.basename(path_str))[0]
         metadata = {
@@ -1034,8 +1064,11 @@ class Api:
                     if 'TALB' in audio.tags: metadata["album"] = str(audio.tags['TALB'].text[0])
                     for tag in audio.tags.values():
                         if isinstance(tag, APIC):
-                            b64 = base64.b64encode(tag.data).decode('utf-8')
-                            metadata["cover"] = f"data:{tag.mime};base64,{b64}"
+                            if embed_cover:
+                                b64 = base64.b64encode(tag.data).decode('utf-8')
+                                metadata["cover"] = f"data:{tag.mime};base64,{b64}"
+                            else:
+                                metadata["_has_cover"] = True
                             
                             # Wir sichern die Bytes, um sie erst beim Abspielen hochzuladen
                             raw_cover_data = tag.data
@@ -1047,8 +1080,11 @@ class Api:
                 found_cover = find_cover(path_str)
                 if found_cover:
                     raw_cover_data, cover_mime = found_cover
-                    metadata["cover"] = (f"data:{cover_mime};base64,"
-                                         f"{base64.b64encode(raw_cover_data).decode('utf-8')}")
+                    if embed_cover:
+                        metadata["cover"] = (f"data:{cover_mime};base64,"
+                                             f"{base64.b64encode(raw_cover_data).decode('utf-8')}")
+                    else:
+                        metadata["_has_cover"] = True
 
             # Dateien ohne Tags: "Interpret - Titel" aus dem Dateinamen lesen
             if metadata["artist"] == "Unknown Artist" and metadata["title"] == base_name and " - " in base_name:
@@ -1233,6 +1269,42 @@ class Api:
         with open(FAV_FILE, 'w', encoding='utf-8') as f:
             json.dump(fav_list, f, indent=4)
         return True
+
+    def load_history(self):
+        """Laedt die Hoerhistorie fuer die Vorschlags-Playlists."""
+        if not HISTORY_FILE.exists():
+            return {"plays": {}}
+        try:
+            with open(HISTORY_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("plays"), dict):
+                return {"plays": data["plays"]}
+        except:
+            pass
+        return {"plays": {}}
+
+    def save_history(self, history):
+        """Speichert die Hoerhistorie (Pfad -> Anzahl und letzter Zeitpunkt)."""
+        try:
+            plays = history.get("plays") if isinstance(history, dict) else {}
+            if not isinstance(plays, dict):
+                plays = {}
+            clean = {}
+            for path, entry in list(plays.items())[:5000]:
+                if not isinstance(path, str) or not isinstance(entry, dict):
+                    continue
+                try:
+                    count = int(entry.get("count", 0))
+                    last = int(entry.get("last", 0))
+                except:
+                    continue
+                if count > 0:
+                    clean[path] = {"count": count, "last": last}
+            with open(HISTORY_FILE, 'w', encoding='utf-8') as f:
+                json.dump({"plays": clean}, f, indent=2, ensure_ascii=False)
+            return True
+        except:
+            return False
 
     def select_fav_image(self):
         """Opens a file dialog to pick a cover image for a playlist."""

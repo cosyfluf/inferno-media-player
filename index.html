@@ -66,7 +66,7 @@
         </div>
     
         <!-- 4. Library Section -->
-        <div class="sidebar-header" style="padding-top: 20px; font-size: 18px; display: flex; align-items: center; gap: 6px;">
+        <div id="library-header" class="sidebar-header" style="padding-top: 20px; font-size: 18px; display: flex; align-items: center; gap: 6px;">
             LIBRARY
             <div class="header-line"></div>
             <svg class="divider-btn" viewBox="0 0 24 24" onclick="openFavModal()">
@@ -78,7 +78,7 @@
         </div>
 
         <!-- 5. Local Files Section -->
-        <div class="sidebar-header" style="padding-top: 20px; font-size: 18px; display: flex; align-items: center; gap: 6px;">
+        <div id="local-files-header" class="sidebar-header" style="padding-top: 20px; font-size: 18px; display: flex; align-items: center; gap: 6px;">
             LOCAL FILES
             <div class="header-line"></div>
             <svg class="divider-btn" viewBox="0 0 24 24" onclick="openDownloader()">
@@ -87,7 +87,10 @@
             <span id="back-to-local" style="display: none; cursor: pointer; font-size: 12px; color: var(--t-light-accent-2);" onclick="backToLocalFiles()">⬅ Back</span>
         </div>
 
-        <div id="sidebar-album-label" class="sidebar-album-label" style="display: none;"></div>
+        <div id="sidebar-scope-head" class="sidebar-scope-head" style="display: none;">
+            <span class="sidebar-scope-back" title="Back to library" onclick="backToLocalFiles()">&#8592;</span>
+            <span id="sidebar-album-label" class="sidebar-album-label"></span>
+        </div>
         <div id="playlist-loader" class="loader-container" style="display: none;">
             <div class="loader"></div>
             <p style="color: #666; font-size: 0.8em; margin-top: 10px;">Scanning Media...</p>
@@ -602,6 +605,7 @@
     <script src="app/menu.js"></script>
     <script src="app/radio.js"></script>
     <script src="app/plugins.js"></script>
+    <script src="app/recommend.js"></script>
     <script src="app/home.js"></script>
 </body>
 

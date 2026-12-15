@@ -2,6 +2,8 @@
 
 let homeLibraryRoot = '';
 let browseTracks = [];
+let browseTitle = '';
+let browseKind = '';
 
 function homeNormPath(p) { return String(p || '').replace(/\\/g, '/'); }
 
@@ -149,7 +151,7 @@ function makeBlock(title, metaText, gridClass) {
 
 function renderHome() {
     const box = document.getElementById('home-sections');
-    if (!box) return;
+    if (!box || !Array.isArray(playlist)) return;
     box.innerHTML = '';
 
     const genres = homeGenres();
@@ -163,6 +165,17 @@ function renderHome() {
         ' artists | ' + albums.length + ' albums';
 
     let blocks = 0;
+
+    const mixes = (typeof buildSuggestedPlaylists === 'function') ? buildSuggestedPlaylists() : [];
+    if (mixes.length > 0) {
+        const block = makeBlock('FOR YOU', mixes.length + ' mixes', 'card-row');
+        mixes.forEach(mix => {
+            block.box.appendChild(homeTile(mix.cover, mix.title, mix.tracks.length + ' songs',
+                () => openBrowse(mix.title, mix.tracks, 'Playlist')));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
 
     if (genres.length > 0) {
         const block = makeBlock('FOLDERS', genres.length + ' folders', 'card-row');
@@ -243,9 +256,11 @@ async function openFavouriteInHome(id) {
 
 function openBrowse(title, tracks, kind) {
     browseTracks = tracks || [];
+    browseTitle = title || '';
+    browseKind = kind || 'List';
     homeActiveTracks = browseTracks.slice();
     if (kind === 'Album' && typeof setSidebarAlbumScope === 'function') {
-        setSidebarAlbumScope(browseTracks, title);
+        setSidebarAlbumScope(browseTracks, browseTitle, true, 'Album');
     }
 
     document.getElementById('browse-title').textContent = title;
@@ -316,9 +331,17 @@ function playFromBrowse(i) {
     closeBrowse();
     closeHome();
 
+    // Seitenleiste zeigt die Liste, aus der der Song kommt
+    if (typeof setSidebarAlbumScope === 'function' && browseTracks.length > 0) {
+        setSidebarAlbumScope(browseTracks, browseTitle || 'List', true, browseKind || 'List');
+    }
+
     const globalIdx = playlist.findIndex(t => homeNormPath(t.path) === homeNormPath(track.path));
     if (globalIdx >= 0) selectTrack(globalIdx);
-    else playTrackByPath(track.path);
+    else {
+        playTrackByPath(track.path);
+        if (typeof markActiveSidebarTrack === 'function') markActiveSidebarTrack(track.path);
+    }
 }
 
 function playAllBrowse() {
@@ -457,10 +480,18 @@ function playSearchSong(i) {
     const track = searchSongs[i];
     if (!track) return;
     homeActiveTracks = searchSongs.slice();
+    if (typeof setSidebarAlbumScope === 'function' && searchSongs.length > 0) {
+        const input = document.getElementById('home-search-input');
+        const q = input ? input.value.trim() : '';
+        setSidebarAlbumScope(searchSongs, q || 'Search', true, 'Search');
+    }
     showPlayerView();
     const globalIdx = playlist.findIndex(t => homeNormPath(t.path) === homeNormPath(track.path));
     if (globalIdx >= 0) selectTrack(globalIdx);
-    else playTrackByPath(track.path);
+    else {
+        playTrackByPath(track.path);
+        if (typeof markActiveSidebarTrack === 'function') markActiveSidebarTrack(track.path);
+    }
 }
 
 function closeBrowse() {
