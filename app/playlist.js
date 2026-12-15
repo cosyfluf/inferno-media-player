@@ -1,6 +1,27 @@
 let filteredPlaylist = [];
 let currentFavTracks = [];
 let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und "Previous"
+let sidebarTracks = []; // Songs, die gerade in der Seitenleiste stehen
+let sidebarAlbumScope = null; // { title, tracks } wenn nur das aktuelle Album angezeigt wird
+
+function sidebarPathKey(path) { return String(path || '').replace(/\\/g, '/'); }
+
+function sidebarAttr(text) {
+    return String(text || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function setSidebarAlbumLabel(title) {
+    const label = document.getElementById('sidebar-album-label');
+    if (!label) return;
+    if (title) {
+        label.textContent = 'ALBUM \u00b7 ' + title;
+        label.style.display = 'block';
+    } else {
+        label.textContent = '';
+        label.style.display = 'none';
+    }
+}
 
 function setPlaylistLoading(isLoading) {
     const loader = document.getElementById('playlist-loader');
@@ -42,15 +63,19 @@ window.addEventListener('pywebviewready', async () => {
     setPlaylistLoading(false);
 });
 
-function renderPlaylist(files) {
-    playlist = files;
-    filteredPlaylist = [];
+function renderSidebarItems(tracks, mode) {
+    sidebarTracks = tracks || [];
     const container = document.getElementById('playlist');
-    container.innerHTML = playlist.map((f, i) => {
+    if (!container) return;
+    container.innerHTML = sidebarTracks.map((f, i) => {
         const coverSrc = f.cover && f.cover !== "" ? f.cover : 'alt.png';
-        const escapedPath = f.path.replace(/\\/g, '\\\\');
+        const escapedPath = String(f.path || '').replace(/\\/g, '\\\\');
+        const dataPath = sidebarAttr(sidebarPathKey(f.path));
+        const itemId = mode === 'album' ? `albumitem-${i}` : `item-${i}`;
+        const click = mode === 'album' ? `selectSidebarAlbumTrack(${i})` : `selectTrackFromSidebar(${i})`;
+        const ctx = mode === 'album' ? '' : ` oncontextmenu="showPlaylistContextMenu(event, ${i})"`;
         return `
-        <div class="playlist-item" id="item-${i}" onclick="selectTrackFromSidebar(${i})" oncontextmenu="showPlaylistContextMenu(event, ${i})">
+        <div class="playlist-item" id="${itemId}" data-path="${dataPath}" onclick="${click}"${ctx}>
             <img class="pl-cover-mini" src="${coverSrc}" onerror="this.src='alt.png'">
             <div class="pl-text-container">
                 <div class="pl-title">${f.name || f.filename}</div>
@@ -62,14 +87,97 @@ function renderPlaylist(files) {
         </div>
         `;
     }).join('');
+    filteredPlaylist = [];
+    const searchInput = document.getElementById('search-input');
+    if (searchInput && searchInput.value) applySearchFilter(searchInput.value);
+}
 
+function renderPlaylist(files) {
+    playlist = files;
+    if (sidebarAlbumScope) {
+        refreshSidebarAlbumScope();
+        homeActiveTracks = sidebarAlbumScope.tracks.slice();
+        renderSidebarItems(sidebarAlbumScope.tracks, 'album');
+        setSidebarAlbumLabel(sidebarAlbumScope.title);
+    } else {
+        renderSidebarItems(playlist, 'library');
+        setSidebarAlbumLabel('');
+    }
     window.dispatchEvent(new Event('library-updated'));
 }
 
-// Klick in der Seitenleiste beendet die Genre-Auswahl
+function refreshSidebarAlbumScope() {
+    if (!sidebarAlbumScope) return;
+    const byPath = new Map();
+    playlist.forEach(t => byPath.set(sidebarPathKey(t.path), t));
+    sidebarAlbumScope.tracks = (sidebarAlbumScope.tracks || [])
+        .map(t => byPath.get(sidebarPathKey(t.path)) || t);
+}
+
+function setSidebarAlbumScope(tracks, title, updateActive) {
+    if (!tracks || tracks.length === 0) return;
+    sidebarAlbumScope = { title: title || '', tracks: tracks.slice() };
+    if (updateActive !== false) homeActiveTracks = sidebarAlbumScope.tracks.slice();
+    renderSidebarItems(sidebarAlbumScope.tracks, 'album');
+    setSidebarAlbumLabel(sidebarAlbumScope.title);
+}
+
+function clearSidebarAlbumScope() {
+    sidebarAlbumScope = null;
+    setSidebarAlbumLabel('');
+}
+
+function sidebarContainsTrack(track) {
+    if (!sidebarAlbumScope || !track) return false;
+    const key = sidebarPathKey(track.path);
+    return sidebarAlbumScope.tracks.some(t => sidebarPathKey(t.path) === key);
+}
+
+function scopeSidebarToTrackAlbum(track) {
+    if (!track) return;
+    const album = String(track.album || '').trim();
+    const artist = String(track.artist || '').trim();
+    if (!album || album.toLowerCase() === 'unknown album') {
+        clearSidebarAlbumScope();
+        renderSidebarItems(playlist, 'library');
+        return;
+    }
+    const albumKey = album.toLowerCase();
+    const artistKey = artist.toLowerCase();
+    let matches = playlist.filter(t =>
+        String(t.album || '').trim().toLowerCase() === albumKey &&
+        String(t.artist || '').trim().toLowerCase() === artistKey);
+    if (matches.length === 0) {
+        matches = playlist.filter(t => String(t.album || '').trim().toLowerCase() === albumKey);
+    }
+    if (matches.length === 0) matches = [track];
+    setSidebarAlbumScope(matches, album);
+}
+
+function markActiveSidebarTrack(path) {
+    const key = sidebarPathKey(path);
+    document.querySelectorAll('.playlist-item').forEach(el => {
+        const active = el.dataset && el.dataset.path === key;
+        el.classList.toggle('active', active);
+        if (active) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+}
+
+// Klick in der Seitenleiste
 function selectTrackFromSidebar(i) {
-    homeActiveTracks = [];
     selectTrack(i);
+}
+
+function selectSidebarAlbumTrack(i) {
+    const track = sidebarTracks[i];
+    if (!track) return;
+    const globalIdx = playlist.findIndex(t => sidebarPathKey(t.path) === sidebarPathKey(track.path));
+    if (globalIdx >= 0) {
+        selectTrack(globalIdx);
+    } else {
+        playTrackByPath(track.path);
+        markActiveSidebarTrack(track.path);
+    }
 }
 
 function applySearchFilter(term) {
@@ -79,12 +187,12 @@ function applySearchFilter(term) {
         document.querySelectorAll('.playlist-item').forEach(item => item.style.display = "flex");
         return;
     }
-    document.querySelectorAll('.playlist-item').forEach((item, i) => {
+    document.querySelectorAll('#playlist .playlist-item').forEach((item, i) => {
         const title = item.querySelector('.pl-title').innerText.toLowerCase();
         const artist = item.querySelector('.pl-artist').innerText.toLowerCase();
         const match = title.includes(t) || artist.includes(t);
         item.style.display = match ? "flex" : "none";
-        if (match) filteredPlaylist.push(playlist[i]);
+        if (match && sidebarTracks[i]) filteredPlaylist.push(sidebarTracks[i]);
     });
 }
 

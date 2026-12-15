@@ -251,6 +251,7 @@ async function backToLocalFiles() {
     isViewingFavourite = false;
     currentFavTracks = [];
     if (typeof homeActiveTracks !== 'undefined') homeActiveTracks = [];
+    if (typeof clearSidebarAlbumScope === 'function') clearSidebarAlbumScope();
     document.getElementById('back-to-local').style.display = 'none';
     document.getElementById('title').innerText = "Ready for INFERNO?";
     document.getElementById('details').innerText = "Select a track from your playlist";

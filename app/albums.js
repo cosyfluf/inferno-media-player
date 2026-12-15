@@ -143,6 +143,9 @@ function openAlbumDetail(albumId) {
     const box = document.getElementById('album-detail-songs');
     box.innerHTML = '';
     const tracks = albumTracks(album);
+    if (typeof setSidebarAlbumScope === 'function') {
+        setSidebarAlbumScope(tracks, album.name, false);
+    }
     if (tracks.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'browse-empty';
@@ -168,13 +171,18 @@ function playAlbumTrack(albumId, i) {
     if (!track) return;
 
     homeActiveTracks = tracks;
+    if (typeof setSidebarAlbumScope === 'function') setSidebarAlbumScope(tracks, album.name);
     closeAlbumDetail();
     if (typeof showPlayerView === 'function') showPlayerView();
     if (typeof closeHome === 'function') closeHome();
 
     const globalIdx = playlist.findIndex(t => albumNormPath(t.path) === albumNormPath(track.path));
-    if (globalIdx >= 0) selectTrack(globalIdx);
-    else playTrackByPath(track.path);
+    if (globalIdx >= 0) {
+        selectTrack(globalIdx);
+    } else {
+        playTrackByPath(track.path);
+        if (typeof markActiveSidebarTrack === 'function') markActiveSidebarTrack(track.path);
+    }
 }
 
 function addSongToAlbum() {

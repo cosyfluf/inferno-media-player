@@ -110,7 +110,10 @@ async function changeFolder() {
     setPlaylistLoading(true);
     try {
         const files = await callApi('select_folder');
-        if (files) renderPlaylist(files);
+        if (files) {
+            if (typeof clearSidebarAlbumScope === 'function') clearSidebarAlbumScope();
+            renderPlaylist(files);
+        }
     } finally {
         setPlaylistLoading(false);
     }
@@ -313,15 +316,30 @@ function randomSong() {
 async function selectTrack(i) {
     if (i < 0 || i >= playlist.length) return;
     index = i;
-    
-    document.querySelectorAll('.playlist-item').forEach(el => el.classList.remove('active'));
-    const activeEl = document.getElementById(`item-${i}`);
-    if (activeEl) {
-        activeEl.classList.add('active');
-        activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const track = playlist[i];
+
+    // Seitenleiste: nur die Songs vom aktuellen Album zeigen
+    if (!(typeof isViewingFavourite !== 'undefined' && isViewingFavourite) &&
+        typeof sidebarContainsTrack === 'function') {
+        if (!sidebarContainsTrack(track)) {
+            scopeSidebarToTrackAlbum(track);
+        } else if (typeof sidebarAlbumScope !== 'undefined' && sidebarAlbumScope) {
+            homeActiveTracks = sidebarAlbumScope.tracks.slice();
+        }
+    }
+
+    if (typeof markActiveSidebarTrack === 'function') {
+        markActiveSidebarTrack(track.path);
+    } else {
+        document.querySelectorAll('.playlist-item').forEach(el => el.classList.remove('active'));
+        const activeEl = document.getElementById(`item-${i}`);
+        if (activeEl) {
+            activeEl.classList.add('active');
+            activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     }
     
-    const meta = await callApi('get_metadata', playlist[index].path);
+    const meta = await callApi('get_metadata', track.path);
     playMedia(meta);
 }
 

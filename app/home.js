@@ -244,6 +244,9 @@ async function openFavouriteInHome(id) {
 function openBrowse(title, tracks, kind) {
     browseTracks = tracks || [];
     homeActiveTracks = browseTracks.slice();
+    if (kind === 'Album' && typeof setSidebarAlbumScope === 'function') {
+        setSidebarAlbumScope(browseTracks, title);
+    }
 
     document.getElementById('browse-title').textContent = title;
     document.getElementById('browse-sub').textContent = browseTracks.length + ' songs' + (kind ? ' | ' + kind : '');

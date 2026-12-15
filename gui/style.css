@@ -351,7 +351,18 @@
             border-left: 3px solid var(--red);
             box-shadow: inset 5px 0 10px rgba(0, 0, 0, 0.5);
         }
-		.loader-container {
+		        .sidebar-album-label {
+            padding: 0 14px 8px;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            color: var(--red);
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .loader-container {
             text-align: center;
             padding: 40px 10px;
         }

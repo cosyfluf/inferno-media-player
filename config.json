@@ -4,5 +4,7 @@
     "spotify_client_secret": "YOUR_SECRET",
     "discord_client_id": "YOUR_DISCORD_ID",
     "devtools": false,
-    "ambient_glow": true
+    "ambient_glow": true,
+    "theme_id": "violet",
+    "custom_themes": []
 }
