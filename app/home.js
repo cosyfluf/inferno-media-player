@@ -61,42 +61,164 @@ function homeEmpty(box, text) {
     box.appendChild(el);
 }
 
+// --- GRUPPEN (aus der Bibliothek gebaut, keine festen Kategorien) ---
+
+function homeArtists() {
+    const map = new Map();
+    playlist.forEach(t => {
+        const name = (t.artist || '').trim();
+        if (!name || name.toLowerCase() === 'unknown artist') return;
+        if (!map.has(name)) map.set(name, { name: name, tracks: [], cover: '' });
+        const entry = map.get(name);
+        entry.tracks.push(t);
+        if (!entry.cover && t.cover) entry.cover = t.cover;
+    });
+    return Array.from(map.values())
+        .sort((a, b) => b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
+}
+
+function homeAlbums() {
+    const map = new Map();
+    playlist.forEach(t => {
+        const name = (t.album || '').trim();
+        if (!name || name.toLowerCase() === 'unknown album') return;
+        const key = name.toLowerCase() + '|' + (t.artist || '').toLowerCase();
+        if (!map.has(key)) map.set(key, { name: name, artist: t.artist, tracks: [], cover: '' });
+        const entry = map.get(key);
+        entry.tracks.push(t);
+        if (!entry.cover && t.cover) entry.cover = t.cover;
+    });
+
+    // Selbst gebaute Alben dazu: Cover und Artist kommen vom Nutzer
+    if (typeof userAlbums !== 'undefined' && userAlbums) {
+        userAlbums.forEach(album => {
+            const key = album.name.toLowerCase() + '|' + (album.artist || '').toLowerCase();
+            let entry = map.get(key);
+            if (!entry) {
+                entry = { name: album.name, artist: album.artist, tracks: [], cover: '' };
+                map.set(key, entry);
+            }
+            entry.userAlbumId = album.id;
+            if (album.cover) entry.cover = album.cover;
+            if (typeof albumTracks === 'function') {
+                albumTracks(album).forEach(t => {
+                    const same = entry.tracks.some(x => homeNormPath(x.path) === homeNormPath(t.path));
+                    if (!same) entry.tracks.push(t);
+                });
+            }
+        });
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Album-Kachel: eigenes Album öffnet die Album-Ansicht, sonst die Liste
+function openAlbumEntry(album) {
+    if (album && album.userAlbumId && typeof openAlbumDetail === 'function') {
+        openAlbumDetail(album.userAlbumId);
+    } else {
+        openBrowse(album.name, album.tracks, 'Album');
+    }
+}
+
+const HOME_TILE_LIMIT = 30;
+
+// Eine Sektion mit Kopfzeile. Wird nur gebaut, wenn es Inhalte gibt.
+function makeBlock(title, metaText, gridClass) {
+    const section = document.createElement('section');
+    section.className = 'home-block';
+
+    const head = document.createElement('div');
+    head.className = 'block-head';
+    const h2 = document.createElement('h2');
+    h2.textContent = title;
+    head.appendChild(h2);
+    if (metaText) {
+        const meta = document.createElement('span');
+        meta.className = 'block-meta';
+        meta.textContent = metaText;
+        head.appendChild(meta);
+    }
+    section.appendChild(head);
+
+    const box = document.createElement('div');
+    box.className = gridClass || '';
+    section.appendChild(box);
+    return { section: section, box: box };
+}
+
 function renderHome() {
-    const genreBox = document.getElementById('home-genres');
-    const favBox = document.getElementById('home-playlists');
-    const radioBox = document.getElementById('home-radio');
-    if (!genreBox) return;
+    const box = document.getElementById('home-sections');
+    if (!box) return;
+    box.innerHTML = '';
 
     const genres = homeGenres();
-    const sub = document.getElementById('home-sub');
-    if (sub) sub.textContent = playlist.length + ' songs in ' + genres.length + ' genres';
-
-    genreBox.innerHTML = '';
-    if (genres.length === 0) homeEmpty(genreBox, 'No songs found. Choose a folder in the menu.');
-    genres.forEach(g => {
-        genreBox.appendChild(homeTile(g.cover, g.name, g.count + ' songs',
-            () => openBrowse(g.name, g.tracks, 'Genre')));
-    });
-
-    favBox.innerHTML = '';
-    const list = (typeof favourites !== 'undefined' && favourites) ? favourites : [];
-    if (list.length === 0) homeEmpty(favBox, 'No playlist yet. Create one with "+ New".');
-    list.forEach(fav => {
-        favBox.appendChild(homeTile(fav.image, fav.name, fav.tracks.length + ' songs',
-            () => openFavouriteInHome(fav.id)));
-    });
-
-    radioBox.innerHTML = '';
+    const artists = homeArtists();
+    const albums = homeAlbums();
+    const favs = (typeof favourites !== 'undefined' && favourites) ? favourites : [];
     const stations = (typeof radioList !== 'undefined' && radioList) ? radioList : [];
-    if (stations.length === 0) homeEmpty(radioBox, 'No station found. Add one with "+ Station".');
-    stations.forEach(r => {
-        const img = r.image || 'alt.png';
-        radioBox.appendChild(homeTile(img, r.name, r.genre || 'Internet Radio', () => {
-            homeActiveTracks = [];
-            playRadio(r.url, r.name);
-            closeHome();
-        }));
-    });
+
+    const sub = document.getElementById('home-sub');
+    if (sub) sub.textContent = playlist.length + ' songs | ' + artists.length +
+        ' artists | ' + albums.length + ' albums';
+
+    let blocks = 0;
+
+    if (genres.length > 0) {
+        const block = makeBlock('FOLDERS', genres.length + ' folders', 'card-row');
+        genres.slice(0, HOME_TILE_LIMIT).forEach(g => {
+            block.box.appendChild(homeTile(g.cover, g.name, g.count + ' songs',
+                () => openBrowse(g.name, g.tracks, 'Folder')));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
+
+    if (artists.length > 0) {
+        const block = makeBlock('ARTISTS', artists.length + ' artists', 'card-row');
+        artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
+            block.box.appendChild(homeTile(a.cover, a.name, a.tracks.length + ' songs',
+                () => openBrowse(a.name, a.tracks, 'Artist')));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
+
+    if (albums.length > 0) {
+        const block = makeBlock('ALBUMS', albums.length + ' albums', 'card-row');
+        albums.slice(0, HOME_TILE_LIMIT).forEach(a => {
+            block.box.appendChild(homeTile(a.cover, a.name,
+                (a.artist || 'Various') + ' | ' + a.tracks.length + ' songs',
+                () => openAlbumEntry(a)));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
+
+    if (favs.length > 0) {
+        const block = makeBlock('PLAYLISTS', favs.length + ' playlists', 'card-row');
+        favs.forEach(fav => {
+            block.box.appendChild(homeTile(fav.image, fav.name, fav.tracks.length + ' songs',
+                () => openFavouriteInHome(fav.id)));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
+
+    if (stations.length > 0) {
+        const block = makeBlock('WEB RADIO', stations.length + ' stations', 'card-row');
+        stations.forEach(r => {
+            block.box.appendChild(homeTile(r.image || 'alt.png', r.name, r.genre || 'Internet Radio', () => {
+                homeActiveTracks = [];
+                playRadio(r.url, r.name);
+                closeHome();
+            }));
+        });
+        box.appendChild(block.section);
+        blocks++;
+    }
+
+    if (blocks === 0) homeEmpty(box, 'No music yet. Choose a folder in the menu.');
 }
 
 async function openFavouriteInHome(id) {
@@ -235,79 +357,97 @@ function showPlayerView() {
 // --- SUCHE auf HOME: Songs, Artists, Alben ---
 
 let searchSongs = [];
+let homeFilter = new Set();
+
+// Filter fuer die Suche: Songs, Artists, Albums. Kein Filter = alles.
+function toggleHomeFilter(kind) {
+    if (homeFilter.has(kind)) homeFilter.delete(kind);
+    else homeFilter.add(kind);
+    document.querySelectorAll('.home-filter').forEach(btn => {
+        btn.classList.toggle('active', homeFilter.has(btn.dataset.filter));
+    });
+    const input = document.getElementById('home-search-input');
+    onHomeSearch(input ? input.value : '');
+}
+
+function renderHomeResults(query) {
+    const results = document.getElementById('home-results');
+    if (!results) return;
+    results.innerHTML = '';
+
+    const q = (query || '').trim().toLowerCase();
+    const active = homeFilter.size > 0;
+    const wanted = kind => !active || homeFilter.has(kind);
+    const hit = text => !q || String(text || '').toLowerCase().indexOf(q) >= 0;
+    let blocks = 0;
+
+    searchSongs = [];
+    if (wanted('songs')) {
+        searchSongs = playlist.filter(t => hit(t.name) || hit(t.artist) || hit(t.album));
+        if (searchSongs.length > 0) {
+            const shown = searchSongs.slice(0, 100);
+            const meta = searchSongs.length > shown.length
+                ? 'first ' + shown.length + ' of ' + searchSongs.length
+                : searchSongs.length + ' songs';
+            const block = makeBlock('SONGS', meta, 'home-rows');
+            shown.forEach((t, i) => block.box.appendChild(makeRow(t, i + 1, () => playSearchSong(i))));
+            results.appendChild(block.section);
+            blocks++;
+        }
+    }
+
+    if (wanted('artists')) {
+        const artists = homeArtists().filter(a => hit(a.name));
+        if (artists.length > 0) {
+            const block = makeBlock('ARTISTS', artists.length + ' artists', 'card-grid');
+            artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
+                block.box.appendChild(homeTile(a.cover, a.name, a.tracks.length + ' songs',
+                    () => openBrowse(a.name, a.tracks, 'Artist')));
+            });
+            results.appendChild(block.section);
+            blocks++;
+        }
+    }
+
+    if (wanted('albums')) {
+        const albums = homeAlbums().filter(a => hit(a.name) || hit(a.artist));
+        if (albums.length > 0) {
+            const block = makeBlock('ALBUMS', albums.length + ' albums', 'card-grid');
+            albums.slice(0, HOME_TILE_LIMIT).forEach(a => {
+                block.box.appendChild(homeTile(a.cover, a.name,
+                    (a.artist || 'Various') + ' | ' + a.tracks.length + ' songs',
+                    () => openAlbumEntry(a)));
+            });
+            results.appendChild(block.section);
+            blocks++;
+        }
+    }
+
+    if (blocks === 0) {
+        homeEmpty(results, q ? 'No result for "' + (query || '').trim() + '".' : 'Nothing here yet.');
+    }
+}
 
 function onHomeSearch(value) {
-    const q = (value || '').trim().toLowerCase();
     const sections = document.getElementById('home-sections');
     const results = document.getElementById('home-results');
     if (!sections || !results) return;
 
-    if (!q) {
+    const q = (value || '').trim();
+    const searching = q.length > 0 || homeFilter.size > 0;
+
+    if (!searching) {
         sections.style.display = '';
         results.style.display = 'none';
+        results.innerHTML = '';
         searchSongs = [];
+        renderHome();
         return;
     }
 
     sections.style.display = 'none';
     results.style.display = 'block';
-
-    // Songs
-    searchSongs = playlist.filter(t =>
-        (t.name || '').toLowerCase().indexOf(q) >= 0 ||
-        (t.artist || '').toLowerCase().indexOf(q) >= 0 ||
-        (t.album || '').toLowerCase().indexOf(q) >= 0);
-
-    const shown = searchSongs.slice(0, 100);
-    const songsBox = document.getElementById('res-songs');
-    songsBox.innerHTML = '';
-    if (shown.length === 0) homeEmpty(songsBox, 'No songs found.');
-    shown.forEach((t, i) => songsBox.appendChild(makeRow(t, i + 1, () => playSearchSong(i))));
-    document.getElementById('res-songs-meta').textContent = searchSongs.length > shown.length
-        ? shown.length + ' of ' + searchSongs.length
-        : String(searchSongs.length);
-
-    // Artists
-    const artists = new Map();
-    playlist.forEach(t => {
-        const name = (t.artist || '').trim();
-        if (!name || name.toLowerCase() === 'unknown artist') return;
-        if (name.toLowerCase().indexOf(q) < 0) return;
-        if (!artists.has(name)) artists.set(name, { tracks: [], cover: '' });
-        const entry = artists.get(name);
-        entry.tracks.push(t);
-        if (!entry.cover && t.cover) entry.cover = t.cover;
-    });
-    const artistBox = document.getElementById('res-artists');
-    artistBox.innerHTML = '';
-    if (artists.size === 0) homeEmpty(artistBox, 'No artist found.');
-    artists.forEach((entry, name) => {
-        artistBox.appendChild(homeTile(entry.cover, name, entry.tracks.length + ' songs',
-            () => openBrowse(name, entry.tracks, 'Artist')));
-    });
-    document.getElementById('res-artists-meta').textContent = String(artists.size);
-
-    // Alben
-    const albums = new Map();
-    playlist.forEach(t => {
-        const name = (t.album || '').trim();
-        if (!name || name.toLowerCase() === 'unknown album') return;
-        if (name.toLowerCase().indexOf(q) < 0) return;
-        const key = name.toLowerCase();
-        if (!albums.has(key)) albums.set(key, { name: name, artist: t.artist, tracks: [], cover: '' });
-        const entry = albums.get(key);
-        entry.tracks.push(t);
-        if (!entry.cover && t.cover) entry.cover = t.cover;
-    });
-    const albumBox = document.getElementById('res-albums');
-    albumBox.innerHTML = '';
-    if (albums.size === 0) homeEmpty(albumBox, 'No album found.');
-    albums.forEach(entry => {
-        albumBox.appendChild(homeTile(entry.cover, entry.name,
-            (entry.artist || 'Various') + ' | ' + entry.tracks.length + ' songs',
-            () => openBrowse(entry.name, entry.tracks, 'Album')));
-    });
-    document.getElementById('res-albums-meta').textContent = String(albums.size);
+    renderHomeResults(q);
 }
 
 function playSearchSong(i) {
@@ -393,10 +533,44 @@ setInterval(miniSync, 400);
 // --- ALBUM DATEN AUTOMATISCH ERGAENZEN ---
 
 let tagPollTimer = null;
+let tagScope = { mode: 'all', paths: [] };
+
+function setTagScope(mode, paths) {
+    tagScope = { mode: mode, paths: paths || [] };
+    ['all', 'files', 'folders'].forEach(key => {
+        document.getElementById('tags-scope-' + key).classList.toggle('active', key === mode);
+    });
+    const info = document.getElementById('tags-scope-info');
+    if (mode === 'all') {
+        info.textContent = 'Whole music folder';
+    } else {
+        const what = mode === 'files' ? ' files' : ' folders';
+        info.textContent = tagScope.paths.length + what + ' selected';
+    }
+}
+
+async function pickTagFiles(mode) {
+    const info = document.getElementById('tags-scope-info');
+    info.textContent = 'Opening the selection window...';
+
+    const result = await callApi('pick_tag_files', mode === 'files' ? 'files' : 'folders');
+
+    if (!result || !result.paths || result.paths.length === 0) {
+        setTagScope(tagScope.mode, tagScope.paths);
+        if (result && result.error) info.textContent = 'Window failed: ' + result.error;
+        return;
+    }
+    setTagScope(mode, result.paths);
+}
 
 function openTagsModal() {
     document.getElementById('tags-modal').style.display = 'block';
-    startTagScan();
+    document.getElementById('tags-list').innerHTML = '';
+    document.getElementById('tags-apply-btn').style.display = 'none';
+    document.getElementById('tags-scan-btn').disabled = false;
+    setTagScope(tagScope.mode, tagScope.paths);
+    document.getElementById('tags-status').textContent =
+        'Choose All music, Single files or Folders. Then press SCAN.';
 }
 
 function closeTagsModal() {
@@ -413,19 +587,31 @@ async function startTagScan() {
     const applyBtn = document.getElementById('tags-apply-btn');
     const scanBtn = document.getElementById('tags-scan-btn');
 
-    status.textContent = 'Searching iTunes...';
+    status.textContent = 'Searching music data...';
     list.innerHTML = '';
     applyBtn.style.display = 'none';
     scanBtn.disabled = true;
 
-    await callApi('start_tag_preview');
+    const scanMode = tagScope.mode === 'all' ? 'all' : 'paths';
+    const scanPaths = scanMode === 'all' ? [] : tagScope.paths;
+    const started = await callApi('start_tag_preview', scanMode, scanPaths);
+    if (started && started.state === 'error') {
+        status.textContent = 'Error: ' + (started.error || 'nothing selected');
+        scanBtn.disabled = false;
+        return;
+    }
+    if (started && started.state === 'running') {
+        status.textContent = 'A search is already running...';
+    }
     if (tagPollTimer) clearInterval(tagPollTimer);
     tagPollTimer = setInterval(async () => {
         const data = await callApi('get_tag_preview');
         if (!data) return;
 
         if (data.state === 'running') {
-            status.textContent = 'Searching iTunes... ' + data.done + ' / ' + data.total + ' folders';
+            status.textContent = data.phase === 'songs'
+                ? 'Searching music data... ' + (data.song_done || 0) + ' / ' + (data.song_total || 0) + ' songs'
+                : 'Searching music data... ' + data.done + ' / ' + data.total + ' folders';
             return;
         }
 
@@ -437,11 +623,11 @@ async function startTagScan() {
             status.textContent = 'Error: ' + (data.error || 'unknown');
             return;
         }
-        renderTagSummary(data.summary || []);
+        renderTagSummary(data.summary || [], data.checked || 0);
     }, 800);
 }
 
-function renderTagSummary(summary) {
+function renderTagSummary(summary, checked) {
     const status = document.getElementById('tags-status');
     const list = document.getElementById('tags-list');
     const applyBtn = document.getElementById('tags-apply-btn');
@@ -450,12 +636,13 @@ function renderTagSummary(summary) {
     const found = summary.filter(item => item.found);
 
     if (summary.length === 0) {
-        status.textContent = 'All albums are complete. Nothing to add.';
+        status.textContent = 'All music data is complete. Nothing to add.';
         applyBtn.style.display = 'none';
         return;
     }
 
-    status.textContent = found.length + ' of ' + summary.length + ' folders found on iTunes.';
+    const totalChecked = checked || summary.length;
+    status.textContent = found.length + ' of ' + totalChecked + ' items found.';
 
     summary.forEach(item => {
         const row = document.createElement('div');
@@ -471,15 +658,24 @@ function renderTagSummary(summary) {
 
         const name = document.createElement('div');
         name.className = 'tags-name';
-        name.textContent = item.found
-            ? item.album + ' \u2014 ' + item.artist
-            : item.folder + (item.mixed ? ' \u2014 skipped (mixed folder)' : ' \u2014 no match');
+        if (item.found && item.song) {
+            name.textContent = (item.title || item.folder) +
+                (item.artist ? ' \u2014 ' + item.artist : '');
+        } else if (item.found) {
+            name.textContent = item.album + ' \u2014 ' + item.artist;
+        } else {
+            name.textContent = item.folder + (item.song ? '' : (item.mixed ? ' \u2014 mixed folder' : ' \u2014 no match'));
+        }
 
         const sub = document.createElement('div');
         sub.className = 'tags-sub';
-        sub.textContent = item.found
-            ? (item.year || 'no year') + ' | ' + item.count + ' files'
-            : item.count + ' files';
+        if (item.found) {
+            sub.textContent = item.song
+                ? (item.album || 'no album') + ' | ' + (item.year || 'no year')
+                : (item.year || 'no year') + ' | ' + item.count + ' files';
+        } else {
+            sub.textContent = item.song ? 'no match' : item.count + ' files';
+        }
 
         text.appendChild(name);
         text.appendChild(sub);
@@ -495,7 +691,7 @@ async function applyTagFixes() {
     const status = document.getElementById('tags-status');
     const applyBtn = document.getElementById('tags-apply-btn');
 
-    if (!confirm('Write the found album data into the music files?')) return;
+    if (!confirm('Write the found music data into the music files?')) return;
 
     applyBtn.disabled = true;
     status.textContent = 'Writing tags...';

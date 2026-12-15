@@ -30,8 +30,25 @@
         <!-- 3. Controls -->
         <div class="menu-controls">
             <div class="volume-box">
-                <span>🔊</span>
+                <span class="vol-tag">MASTER</span>
                 <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="1">
+                <svg class="eq-btn" id="eq-toggle" viewBox="0 0 24 24" title="Equalizer" onclick="toggleEqPanel()">
+                    <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+                </svg>
+            </div>
+            <div id="eq-panel">
+                <div class="eq-presets">
+                    <button class="eq-preset" data-preset="flat" onclick="setEqPreset('flat')">FLAT</button>
+                    <button class="eq-preset" data-preset="bass" onclick="setEqPreset('bass')">BASS</button>
+                    <button class="eq-preset" data-preset="vocal" onclick="setEqPreset('vocal')">VOCAL</button>
+                    <button class="eq-preset" data-preset="rock" onclick="setEqPreset('rock')">ROCK</button>
+                </div>
+                <div id="eq-bands"></div>
+                <div class="eq-bot">
+                    <span>BOT</span>
+                    <input type="range" id="bot-vol-slider" min="0" max="2" step="0.05" value="1">
+                </div>
+                <p class="eq-note">Master and EQ change the player only. BOT sets the Discord bot level.</p>
             </div>
         </div>
         <!--webradio-->
@@ -145,7 +162,8 @@
                     <p class="view-sub" id="home-sub">Loading library...</p>
                 </div>
                 <div class="view-actions">
-                    <button class="app-btn" onclick="openTagsModal()">Album data</button>
+                    <button class="app-btn" onclick="closeHome(); openDownloader()">Download</button>
+                    <button class="app-btn" onclick="openTagsModal()">Music data</button>
                     <button class="app-btn" onclick="openAllSongs()">All songs</button>
                     <button class="app-btn" onclick="randomSong(); closeHome()">Shuffle</button>
                     <button class="app-btn ghost" onclick="closeHome()">&#9654; Player</button>
@@ -154,55 +172,21 @@
             <div class="home-search-wrap">
                 <input type="search" id="home-search-input" autocomplete="off"
                     placeholder="Search songs, artists and albums...">
-            </div>
-            <div class="view-scroll">
-                <div id="home-sections">
-                <section class="home-block">
-                    <div class="block-head">
-                        <h2>GENRES</h2>
-                        <span class="block-meta">Grouped by folder</span>
-                    </div>
-                    <div id="home-genres" class="card-grid"></div>
-                </section>
-                <section class="home-block">
-                    <div class="block-head">
-                        <h2>PLAYLISTS</h2>
-                        <button class="app-btn ghost small" onclick="openFavModal()">+ New</button>
-                    </div>
-                    <div id="home-playlists" class="card-row"></div>
-                </section>
-                <section class="home-block">
-                    <div class="block-head">
-                        <h2>WEB RADIO</h2>
+                <div class="home-filters">
+                    <span class="home-filter-label">SEARCH IN</span>
+                    <button class="home-filter" data-filter="songs" onclick="toggleHomeFilter('songs')">Songs</button>
+                    <button class="home-filter" data-filter="artists" onclick="toggleHomeFilter('artists')">Artists</button>
+                    <button class="home-filter" data-filter="albums" onclick="toggleHomeFilter('albums')">Albums</button>
+                    <div class="home-filter-tools">
+                        <button class="app-btn ghost small" onclick="openAlbumModal()">+ Album</button>
+                        <button class="app-btn ghost small" onclick="openFavModal()">+ Playlist</button>
                         <button class="app-btn ghost small" onclick="addCustomRadio()">+ Station</button>
                     </div>
-                    <div id="home-radio" class="card-row"></div>
-                </section>
                 </div>
-
-                <div id="home-results">
-                    <section class="home-block">
-                        <div class="block-head">
-                            <h2>SONGS</h2>
-                            <span class="block-meta" id="res-songs-meta"></span>
-                        </div>
-                        <div id="res-songs"></div>
-                    </section>
-                    <section class="home-block">
-                        <div class="block-head">
-                            <h2>ARTISTS</h2>
-                            <span class="block-meta" id="res-artists-meta"></span>
-                        </div>
-                        <div id="res-artists" class="card-grid"></div>
-                    </section>
-                    <section class="home-block">
-                        <div class="block-head">
-                            <h2>ALBUMS</h2>
-                            <span class="block-meta" id="res-albums-meta"></span>
-                        </div>
-                        <div id="res-albums" class="card-grid"></div>
-                    </section>
-                </div>
+            </div>
+            <div class="view-scroll">
+                <div id="home-sections"></div>
+                <div id="home-results"></div>
             </div>
         </div>
 
@@ -232,6 +216,12 @@
                 <div id="mini-artist"></div>
             </div>
             <div class="mini-time" id="mini-time"></div>
+            <div class="mini-vol">
+                <svg class="mini-vol-icon" viewBox="0 0 24 24">
+                    <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1-3.29-2.5-4.03v8.05c1.5-.73 2.5-2.25 2.5-4.02z"/>
+                </svg>
+                <input type="range" id="mini-volume" min="0" max="1" step="0.01" value="1" title="Master volume">
+            </div>
             <div class="mini-actions">
                 <svg class="mini-btn" viewBox="0 0 24 24" title="Previous" onclick="playPrev()">
                     <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
@@ -302,8 +292,8 @@
                     </label>
                 </div>
                 <div class="setting-block-vertical">
-                    <label class="label-main">DEFAULT VOLUME</label>
-                    <input type="range" class="discord-range" id="settings-volume" min="0" max="1" step="0.01" value="0.8" oninput="document.getElementById('volume-slider').value = this.value; setVolume(this.value)">
+                    <label class="label-main">MASTER VOLUME</label>
+                    <input type="range" class="discord-range" id="settings-volume" min="0" max="1" step="0.01" value="0.8" oninput="setMasterVolume(this.value)">
                 </div>
             </section>
 
@@ -370,12 +360,18 @@
 </div>
 
 
-<!-- Album data Modal -->
+<!-- Music data Modal -->
     <div id="tags-modal" class="modal">
         <div class="modal-content" style="max-width: 620px;">
             <span class="close" onclick="closeTagsModal()">&times;</span>
-            <h2 style="color: var(--red);">ALBUM DATA</h2>
-            <p class="tags-hint">Fills missing covers, albums, artists, years and titles from iTunes.</p>
+            <h2 style="color: var(--red);">MUSIC DATA</h2>
+            <p class="tags-hint">Fills missing covers, albums, artists, years and titles. Album folders and single songs.</p>
+            <div class="tags-scope">
+                <button class="tags-scope-btn active" id="tags-scope-all" onclick="setTagScope('all')">All music</button>
+                <button class="tags-scope-btn" id="tags-scope-files" onclick="pickTagFiles('files')">Single files</button>
+                <button class="tags-scope-btn" id="tags-scope-folders" onclick="pickTagFiles('folders')">Folders</button>
+                <span id="tags-scope-info" class="tags-scope-info">Whole music folder</span>
+            </div>
             <div id="tags-status" class="tags-status"></div>
             <div id="tags-list" class="tags-list"></div>
             <div class="tags-actions">
@@ -385,11 +381,47 @@
         </div>
     </div>
 
+<!-- Eigenes Album anlegen -->
+    <div id="album-modal" class="modal">
+        <div class="modal-content" style="max-width: 420px;">
+            <span class="close" onclick="closeAlbumModal()">&times;</span>
+            <h2 id="album-modal-title" style="color: var(--red);">NEW ALBUM</h2>
+            <input type="text" id="album-name-input" placeholder="Album name..." autocomplete="off"
+                style="width: 100%; padding: 10px; margin-bottom: 10px; background: #111; border: 1px solid #444; color: white;">
+            <input type="text" id="album-artist-input" placeholder="Artist (type or choose)..." autocomplete="off" list="album-artist-list"
+                style="width: 100%; padding: 10px; margin-bottom: 15px; background: #111; border: 1px solid #444; color: white;">
+            <datalist id="album-artist-list"></datalist>
+            <div id="album-cover-preview" class="album-cover-preview" onclick="chooseAlbumCover()">Click to add Cover</div>
+            <button class="dl-confirm-btn" style="width: 100%;" onclick="saveAlbumForm()">SAVE ALBUM</button>
+        </div>
+    </div>
+
+<!-- Eigenes Album ansehen -->
+    <div id="album-detail" class="modal">
+        <div class="modal-content" style="max-width: 580px;">
+            <span class="close" onclick="closeAlbumDetail()">&times;</span>
+            <div class="album-detail-head">
+                <img id="album-detail-cover" class="album-detail-cover" src="alt.png">
+                <div>
+                    <h2 id="album-detail-name" style="color: var(--red); margin: 0 0 4px;"></h2>
+                    <p id="album-detail-sub" class="tags-hint" style="margin: 0;"></p>
+                    <div class="album-detail-actions">
+                        <button class="app-btn" onclick="addSongToAlbum()">+ Add song</button>
+                        <button class="app-btn ghost" onclick="renameAlbum()">Edit</button>
+                        <button class="app-btn ghost" onclick="deleteAlbum()">Delete</button>
+                    </div>
+                </div>
+            </div>
+            <div id="album-detail-songs" class="browse-list album-songs"></div>
+        </div>
+    </div>
+
 <!-- Downloader Modal -->
     <div id="dl-modal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeDownloader()">&times;</span>
             <h2>INFERNO DOWNLOADER</h2>
+            <div id="dl-album-banner" class="dl-album-banner" style="display:none;"></div>
             <div class="dl-search-group">
                 <input type="text" id="dl-input" placeholder="Enter song name or YouTube link...">
                 <button onclick="searchYT()">Search</button>
@@ -510,10 +542,12 @@
         startMarquee();
     </script>
     <script src="app/visualizer.js"></script>
+    <script src="app/audiofx.js"></script>
     <script src="app/playlist.js"></script>
     <script src="app/player.js"></script>
     <script src="app/favourites.js"></script>
     <script src="app/downloader.js"></script>
+    <script src="app/albums.js"></script>
     <script src="app/menu.js"></script>
     <script src="app/radio.js"></script>
     <script src="app/plugins.js"></script>

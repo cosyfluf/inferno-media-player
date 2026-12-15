@@ -88,13 +88,12 @@ function applySearchFilter(term) {
 window.addEventListener('pywebviewready', () => {
     const volumeSlider = document.getElementById('volume-slider');
     if (volumeSlider) {
-        audio.volume = volumeSlider.value;
-        video.volume = volumeSlider.value;
-        volumeSlider.addEventListener('input', (e) => {
-            const vol = e.target.value;
-            audio.volume = vol;
-            video.volume = vol;
-        });
+        // Lautstaerke laeuft ueber Master-Gain (app/audiofx.js)
+        if (typeof setMasterVolume === 'function') setMasterVolume(volumeSlider.value);
+        else {
+            audio.volume = volumeSlider.value;
+            video.volume = volumeSlider.value;
+        }
     }
 
     const searchInput = document.getElementById('search-input');

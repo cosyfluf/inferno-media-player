@@ -555,7 +555,7 @@
 
         canvas {
             width: 80%;
-            height: 80px;
+            height: 104px;
             margin-bottom: 20px;
         }
 
@@ -1286,7 +1286,44 @@ body.mini-active .browse-list {
 
 /* ================= HOME SEARCH ================= */
 
-/* ================= ALBUM DATA MODAL ================= */
+/* ================= MUSIC DATA MODAL ================= */
+
+.tags-scope {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.tags-scope-btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #3a0000;
+    background: #120000;
+    color: #bbb;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.tags-scope-btn:hover {
+    border-color: #800000;
+    color: #fff;
+}
+
+.tags-scope-btn.active {
+    border-color: var(--red);
+    background: #2a0000;
+    color: #fff;
+}
+
+.tags-scope-info {
+    color: #777;
+    font-size: 11px;
+}
 
 .tags-hint {
     color: #888;
@@ -1384,6 +1421,56 @@ body.mini-active .browse-list {
     box-shadow: 0 0 12px rgba(255, 0, 0, 0.25);
 }
 
+.home-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.home-filter-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: #666;
+}
+
+.home-filter {
+    background: #0d0000;
+    border: 1px solid #2a0000;
+    color: #888;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.home-filter:hover {
+    color: #fff;
+    border-color: #6a0000;
+}
+
+.home-filter.active {
+    background: #2a0000;
+    border-color: var(--red);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+}
+
+.home-filter-tools {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.home-rows {
+    display: flex;
+    flex-direction: column;
+}
+
 #home-results {
     display: none;
 }
@@ -1473,4 +1560,237 @@ body.mini-active .browse-list {
 .mini-btn.liked {
     fill: var(--red);
     filter: drop-shadow(0 0 6px rgba(255, 0, 0, 0.7));
+}
+
+/* ================= AUDIO FX: EQ + MASTER ================= */
+.vol-tag {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: #777;
+    flex-shrink: 0;
+}
+
+.eq-btn {
+    width: 18px;
+    height: 18px;
+    fill: #666;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: 0.2s;
+}
+
+.eq-btn:hover,
+.eq-btn.active {
+    fill: var(--red);
+}
+
+#eq-panel {
+    display: none;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid #200;
+}
+
+#eq-panel.open {
+    display: block;
+}
+
+.eq-presets {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.eq-preset {
+    flex: 1;
+    background: #110000;
+    color: #888;
+    border: 1px solid #400;
+    border-radius: 3px;
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 5px 0;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.eq-preset:hover {
+    color: #fff;
+    border-color: var(--red);
+}
+
+.eq-preset.active {
+    color: #fff;
+    background: #400;
+    border-color: var(--red);
+}
+
+.eq-band {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.eq-band-label {
+    width: 32px;
+    font-size: 9px;
+    color: #777;
+    flex-shrink: 0;
+}
+
+.eq-band-value {
+    width: 34px;
+    text-align: right;
+    font-size: 9px;
+    color: var(--red);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.eq-band input[type=range],
+.eq-bot input[type=range],
+#mini-volume {
+    -webkit-appearance: none;
+    background: transparent;
+    height: 14px;
+    cursor: pointer;
+}
+
+.eq-band input[type=range] {
+    flex: 1;
+}
+
+.eq-band input[type=range]::-webkit-slider-runnable-track,
+.eq-bot input[type=range]::-webkit-slider-runnable-track,
+#mini-volume::-webkit-slider-runnable-track {
+    height: 4px;
+    background: #200;
+    border-radius: 2px;
+    border: 1px solid #400;
+}
+
+.eq-band input[type=range]::-webkit-slider-thumb,
+#mini-volume::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 12px;
+    width: 12px;
+    border-radius: 50%;
+    background: var(--red);
+    margin-top: -5px;
+    box-shadow: 0 0 6px var(--red);
+}
+
+.eq-bot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #200;
+}
+
+.eq-bot span {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: #777;
+    flex-shrink: 0;
+}
+
+.eq-bot input[type=range] {
+    flex: 1;
+}
+
+.eq-bot input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 12px;
+    width: 12px;
+    border-radius: 50%;
+    background: #888;
+    margin-top: -5px;
+}
+
+.eq-note {
+    font-size: 9px;
+    color: #555;
+    margin-top: 10px;
+    line-height: 1.4;
+}
+
+.mini-vol {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 110px;
+    flex-shrink: 0;
+}
+
+.mini-vol-icon {
+    width: 14px;
+    height: 14px;
+    fill: #777;
+    flex-shrink: 0;
+}
+
+#mini-volume {
+    width: 100%;
+}
+/* --- EIGENE ALBEN --- */
+
+.album-cover-preview {
+    width: 100%;
+    height: 150px;
+    border: 2px dashed #444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-bottom: 15px;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: #777;
+    font-size: 12px;
+    letter-spacing: 1px;
+}
+
+.album-detail-head {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.album-detail-cover {
+    width: 104px;
+    height: 104px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #4a0000;
+    flex-shrink: 0;
+}
+
+.album-detail-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.album-songs {
+    max-height: 300px;
+    overflow-y: auto;
+    margin: 0;
+}
+
+.dl-album-banner {
+    background: #150000;
+    border: 1px solid #4a0000;
+    border-left: 3px solid var(--red);
+    color: #ddd;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-bottom: 12px;
 }

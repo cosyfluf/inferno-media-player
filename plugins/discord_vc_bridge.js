@@ -11,6 +11,15 @@ let processor = null;
 let botVolume = 1.0;
 let injectedUI = [];
 
+// Der Pegel kommt aus dem EQ-Panel. Er ist unabhaengig vom Master-Regler.
+window.InfernoBot = {
+    setVolume: (v) => {
+        const value = parseFloat(v);
+        if (!isNaN(value)) botVolume = Math.max(0, Math.min(2, value));
+    },
+    getVolume: () => botVolume
+};
+
 function cleanupUI() {
     injectedUI.forEach(el => el.remove());
     injectedUI = [];
@@ -49,39 +58,8 @@ function injectBefore(targetSelector, html) {
 }
 
 setTimeout(() => {
-    injectCSS(`
-        .bot-vol-box {
-            display: flex; align-items: center; gap: 10px;
-            margin-bottom: 15px;
-            color: var(--red);
-        }
-        #bot-vol-slider {
-            width: 100%; -webkit-appearance: none; background: transparent; cursor: pointer;
-        }
-        #bot-vol-slider::-webkit-slider-runnable-track {
-            width: 100%; height: 6px; background: #200; border-radius: 3px; border: 1px solid #400;
-        }
-        #bot-vol-slider::-webkit-slider-thumb {
-            -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%;
-            background: var(--red); margin-top: -6px; box-shadow: 0 0 10px var(--red); transition: 0.2s;
-        }
-        #bot-vol-slider::-webkit-slider-thumb:hover {
-            transform: scale(1.2); background: #fff;
-        }
-    `);
-
-    const container = injectBefore('.volume-box', `
-        <div class="bot-vol-box">
-            <span>🤖</span>
-            <input type="range" id="bot-vol-slider" min="0" max="2" step="0.05" value="1.0">
-        </div>
-    `);
-
-    if (container) {
-        document.getElementById('bot-vol-slider').addEventListener('input', (e) => {
-            botVolume = parseFloat(e.target.value);
-        });
-    }
+    // Kein eigener Regler mehr in der Seitenleiste: der Bot-Pegel sitzt im EQ-Panel
+    if (window.setBotVolume) window.setBotVolume(botVolume);
 }, 1000);
 
 function connectWebSocket() {
@@ -101,6 +79,7 @@ window.InfernoPluginAPI.registerCleanup(() => {
     cleanupUI();
     if (ws) { ws.close(); ws = null; }
     if (processor) { processor.disconnect(); processor = null; }
+    delete window.InfernoBot;
 });
 
 function sendToDiscordBot(action, meta) {

@@ -33,12 +33,36 @@ async function callApi(funcName, ...args) {
 
 // --- DOWNLOADER LOGIC (REWRITTEN WITH FAIL-SAFE) ---
 
-function openDownloader() {
+let dlAlbumId = null;
+
+function openDownloader(albumId) {
+    dlAlbumId = albumId || null;
+    document.getElementById('dl-status').innerText = '';
+    document.getElementById('dl-results').innerHTML = '';
+    document.getElementById('dl-step-2').style.display = 'none';
+    document.getElementById('dl-input').value = '';
+    renderDownloaderAlbum();
     document.getElementById('dl-modal').style.display = 'block';
 }
 
 function closeDownloader() {
     document.getElementById('dl-modal').style.display = 'none';
+    dlAlbumId = null;
+}
+
+// Zeigt oben im Downloader, in welches Album der Song kommt
+function renderDownloaderAlbum() {
+    const box = document.getElementById('dl-album-banner');
+    if (!box) return;
+    const album = (dlAlbumId && typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
+    if (!album) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+    }
+    box.style.display = 'block';
+    box.textContent = 'Adding to album: ' + album.name + ' | ' + album.artist +
+        '. Album name and cover are written into the song.';
 }
 
 document.addEventListener('keydown', (event) => {
@@ -104,6 +128,11 @@ async function startDownload() {
     const useSpotify = document.getElementById('dl-spotify').checked;
     const status = document.getElementById('dl-status');
     
+    if (dlAlbumId) {
+        await startAlbumDownload(selectedYTItem);
+        return;
+    }
+
     status.innerText = "Downloading and converting... please wait";
     document.getElementById('dl-step-2').style.display = 'none';
 
@@ -116,4 +145,41 @@ async function startDownload() {
     } else {
         status.innerText = "❌ Download failed. Please try a different song.";
     }
+}
+
+// Song direkt in ein eigenes Album laden: Albumname, Artist und Cover kommen mit
+async function startAlbumDownload(item) {
+    const status = document.getElementById('dl-status');
+    const album = (typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
+    if (!album) {
+        status.innerText = 'Album not found.';
+        return;
+    }
+
+    status.innerText = 'Downloading "' + item.title + '" into ' + album.name + '...';
+    document.getElementById('dl-step-2').style.display = 'none';
+
+    const response = await callApi('download_album_track', item.url, item.title,
+        album.artist, album.name, album.cover || '');
+
+    if (!response || response.status !== 'success') {
+        status.innerText = '❌ Download failed. ' + ((response && response.message) || 'Try another song.');
+        return;
+    }
+
+    album.tracks = album.tracks || [];
+    const path = response.path || '';
+    const already = album.tracks.some(p => String(p).replace(/\\/g, '/') === path.replace(/\\/g, '/'));
+    if (path && !already) album.tracks.push(path);
+    await saveUserAlbums();
+
+    status.innerText = 'Added "' + (response.title || item.title) + '" to ' + album.name + '.';
+    if (typeof refreshPlaylist === 'function') await refreshPlaylist();
+    if (typeof renderHome === 'function') renderHome();
+
+    const albumId = album.id;
+    setTimeout(() => {
+        closeDownloader();
+        if (typeof openAlbumDetail === 'function') openAlbumDetail(albumId);
+    }, 600);
 }

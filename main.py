@@ -4,12 +4,13 @@ import base64
 import json
 import tkinter as tk
 from tkinter import filedialog
-from mutagen.id3 import ID3, APIC, TIT2, TPE1, TALB, TDRC, TRCK
+from mutagen.id3 import ID3, APIC, TIT2, TPE1, TALB, TDRC, TRCK, ID3NoHeaderError
 from mutagen import File as MutagenFile
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4
 from pathlib import Path
 import urllib.parse
+import difflib
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import threading
 import time
@@ -66,6 +67,31 @@ window = None
 
 #---FAVOURITES STORAGE---
 FAV_FILE = Path(__file__).parent / "favourites.json"
+
+#---USER ALBUMS (vom Nutzer selbst gebaute Alben)---
+ALBUMS_FILE = Path(__file__).parent / "albums.json"
+
+def image_file_data_url(path):
+    """Liest ein Bild und gibt es als data URL zurueck (fuer Alben-Cover)."""
+    ext = os.path.splitext(str(path))[1].lower()
+    mime = {'.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif'}.get(ext, 'image/jpeg')
+    try:
+        with open(path, 'rb') as f:
+            return f"data:{mime};base64,{base64.b64encode(f.read()).decode('utf-8')}"
+    except:
+        return None
+
+def cover_from_data_url(value):
+    """Trennt 'data:image/...;base64,...' in Bytes und MIME."""
+    try:
+        text = str(value or '')
+        if not text.startswith('data:') or ',' not in text:
+            return None, None
+        head, payload = text.split(',', 1)
+        mime = head[5:].split(';')[0] or 'image/jpeg'
+        return base64.b64decode(payload), mime
+    except:
+        return None, None
 
 # --- HELPERS FOR COVERS (NO SPOTIFY) ---
 def load_stations():
@@ -191,16 +217,232 @@ def get_itunes_cover_url(title, artist):
     return None
 
 
-def itunes_search(term, entity="song", limit=10):
-    """Kleine Suche bei der iTunes API. Gibt eine Liste zurück."""
+# --- COVER ERKENNUNG (eingebettet oder als Bild im Ordner) ---
+COVER_NAMES = (
+    "cover.jpg", "cover.jpeg", "cover.png", "cover.webp",
+    "folder.jpg", "folder.jpeg", "folder.png", "folder.webp",
+    "front.jpg", "front.png", "album.jpg", "album.png",
+    "albumart.jpg", "albumartsmall.jpg", "albumartlarge.jpg",
+    "artwork.jpg", "artwork.png",
+)
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
+AUDIO_EXTS = (".mp3", ".ogg", ".wav", ".mp4", ".webm")
+_sidecar_cache = {}
+
+
+def image_mime(data):
+    """Errät den Bildtyp aus den ersten Bytes."""
+    if not data:
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"GIF":
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
+
+
+def _flac_picture(block):
+    """Liest ein Bild aus einem FLAC-Bildblock (base64, z. B. bei Ogg/Opus)."""
     try:
-        url = f"https://itunes.apple.com/search?term={urllib.parse.quote(term)}&entity={entity}&limit={limit}"
-        response = requests.get(url, timeout=6)
-        if response.status_code == 200:
-            return response.json().get("results", [])
-    except:
+        raw = base64.b64decode(block[0] if isinstance(block, (list, tuple)) else block)
+        mime_len = int.from_bytes(raw[4:8], "big")
+        mime = raw[8:8 + mime_len].decode("utf-8", "ignore")
+        pos = 8 + mime_len
+        desc_len = int.from_bytes(raw[pos:pos + 4], "big")
+        pos += 4 + desc_len + 16   # Beschreibung + Breite/Höhe/Tiefe/Farben
+        data_len = int.from_bytes(raw[pos:pos + 4], "big")
+        data = raw[pos + 4:pos + 4 + data_len]
+        return (data, mime or image_mime(data)) if data else None
+    except Exception:
+        return None
+
+
+def embedded_cover(path):
+    """Liest ein eingebettetes Cover aus MP3, FLAC, M4A, OGG und WAV."""
+    try:
+        audio = MutagenFile(str(path))
+    except Exception:
+        audio = None
+    if audio is None:
+        try:
+            audio = MP3(str(path), ID3=ID3)
+        except Exception:
+            return None
+    try:
+        tags = getattr(audio, "tags", None)
+        if tags:
+            for tag in tags.values():                       # MP3 (APIC), WAV mit ID3
+                data = getattr(tag, "data", None)
+                if isinstance(tag, APIC) and data:
+                    return data, (getattr(tag, "mime", "") or image_mime(data))
+            for picture in getattr(audio, "pictures", None) or []:   # FLAC
+                data = getattr(picture, "data", None)
+                if data:
+                    return data, (getattr(picture, "mime", "") or image_mime(data))
+            for cover in tags.get("covr") or []:            # M4A / MP4
+                data = bytes(cover)
+                if data:
+                    return data, image_mime(data)
+            block = tags.get("metadata_block_picture")      # OGG / OPUS
+            if block:
+                found = _flac_picture(block)
+                if found:
+                    return found
+    except Exception:
         pass
-    return []
+    return None
+
+
+def _folder_cover_allowed(folder):
+    """Ordnerbild nur für echte Album-Ordner nutzen, nicht für Sammlungen."""
+    try:
+        audio_files = [p for p in Path(folder).iterdir()
+                       if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
+    except Exception:
+        return False
+    if len(audio_files) < 2 or len(audio_files) > 30:
+        return False
+    artists, albums = set(), set()
+    for p in audio_files[:8]:
+        artist = album = ""
+        try:
+            if p.suffix.lower() == ".mp3":
+                tags = MP3(str(p), ID3=ID3).tags
+                if tags:
+                    if 'TPE1' in tags: artist = str(tags['TPE1'].text[0])
+                    if 'TALB' in tags: album = str(tags['TALB'].text[0])
+            else:
+                tags = MutagenFile(str(p)).tags or {}
+                if tags.get('artist'): artist = str(tags.get('artist')[0])
+                if tags.get('album'): album = str(tags.get('album')[0])
+        except Exception:
+            pass
+        if artist: artists.add(norm_text(artist))
+        if album: albums.add(norm_text(album))
+    return len(artists) <= 1 and len(albums) <= 1
+
+
+def sidecar_cover(path):
+    """Sucht ein Cover-Bild im Ordner (cover.jpg, folder.jpg, ...)."""
+    folder = Path(path).parent
+    try:
+        stamp = folder.stat().st_mtime_ns
+    except Exception:
+        return None
+    cached = _sidecar_cache.get(str(folder))
+    if cached and cached[0] == stamp:
+        return cached[1]
+    result = None
+    try:
+        files = {p.name.lower(): p for p in folder.iterdir()
+                 if p.is_file() and p.suffix.lower() in IMAGE_EXTS}
+        found = None
+        for name in COVER_NAMES:
+            if name in files:
+                found = files[name]
+                break
+        if found is None and len(files) == 1:
+            found = next(iter(files.values()))
+        if found is not None and not _folder_cover_allowed(folder):
+            found = None
+        if found is not None:
+            data = found.read_bytes()
+            result = (data, image_mime(data)) if data else None
+    except Exception:
+        result = None
+    if len(_sidecar_cache) > 200:
+        _sidecar_cache.clear()
+    _sidecar_cache[str(folder)] = (stamp, result)
+    return result
+
+
+def find_cover(path):
+    """Erst nach einem eingebetteten Cover suchen, dann nach einem Bild im Ordner."""
+    return embedded_cover(path) or sidecar_cover(path)
+
+
+_itunes_lock = threading.Lock()
+_itunes_last = 0.0
+_itunes_block_until = 0.0
+
+
+def deezer_search(term, limit=15):
+    """Ausweichsuche bei Deezer (kostenlos, ohne Keys, selten begrenzt)."""
+    try:
+        response = requests.get(
+            "https://api.deezer.com/search",
+            params={"q": term, "limit": max(1, min(int(limit), 25))},
+            timeout=8,
+        )
+        if response.status_code != 200:
+            return []
+        results = []
+        for item in response.json().get("data", []) or []:
+            album = item.get("album") or {}
+            artist = item.get("artist") or {}
+            cover = (album.get("cover_xl") or album.get("cover_big")
+                     or album.get("cover_medium") or "")
+            if not item.get("title") or not artist.get("name") or not cover:
+                continue
+            results.append({
+                "trackName": item.get("title", ""),
+                "artistName": artist.get("name", ""),
+                "collectionName": album.get("title", ""),
+                "releaseDate": album.get("release_date", ""),
+                "artworkUrl100": cover,
+                "trackNumber": item.get("track_position", 0),
+                "_deezer_album": album.get("id"),
+                "_rank": item.get("rank", 0),
+            })
+        return results
+    except Exception:
+        return []
+
+
+def deezer_album_year(album_id):
+    try:
+        response = requests.get(f"https://api.deezer.com/album/{album_id}", timeout=6)
+        if response.status_code == 200:
+            return (response.json().get("release_date") or "")[:4]
+    except Exception:
+        pass
+    return ""
+
+
+def fill_deezer_year(candidate):
+    """Deezer liefert das Jahr nur beim Album nach. Einmal nachfragen."""
+    if candidate and not candidate.get("releaseDate") and candidate.get("_deezer_album"):
+        year = deezer_album_year(candidate["_deezer_album"])
+        if year:
+            candidate["releaseDate"] = year + "-01-01"
+    return candidate
+
+
+def itunes_search(term, entity="song", limit=10):
+    """Sucht bei iTunes. Wenn iTunes blockt, sucht Deezer weiter."""
+    global _itunes_last, _itunes_block_until
+    now = time.time()
+    if now >= _itunes_block_until:
+        with _itunes_lock:
+            if time.time() < _itunes_block_until:
+                return deezer_search(term, limit)
+            wait = _itunes_last + 0.6 - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            _itunes_last = time.time()
+            try:
+                url = f"https://itunes.apple.com/search?term={urllib.parse.quote(term)}&entity={entity}&limit={limit}"
+                response = requests.get(url, timeout=6)
+                if response.status_code == 200:
+                    return response.json().get("results", [])
+                if response.status_code in (403, 429):
+                    # iTunes begrenzt viele Abfragen. Fuer 90 Sekunden Deezer nutzen.
+                    _itunes_block_until = time.time() + 90
+            except Exception:
+                pass
+    return deezer_search(term, limit)
 
 
 def clean_name(text):
@@ -213,6 +455,93 @@ def clean_name(text):
 
 def norm_text(text):
     return ' '.join(re.sub(r'[^a-z0-9]+', ' ', (text or '').lower()).split())
+
+
+def split_filename(stem):
+    """Trennt 'Interpret - Titel' aus einem Dateinamen. Gibt (artist, title)."""
+    name = clean_name(stem)
+    if ' - ' in name:
+        left, right = name.split(' - ', 1)
+        if left.strip() and right.strip():
+            return left.strip(), right.strip()
+    return "", name
+
+
+def itunes_song_info(title, artist, album=""):
+    """Sucht einen einzelnen Song bei iTunes. Bevorzugt das bekannte Album."""
+    title_key = norm_text(clean_name(title))
+    artist_key = norm_text(artist)
+    album_key = norm_text(clean_name(album))
+    if not title_key:
+        return None
+    if artist_key in ('', 'unknown', 'unknown artist'):
+        artist_key = ''
+    if album_key in ('', 'unknown', 'unknown album'):
+        album_key = ''
+
+    queries = []
+    if artist_key and album_key:
+        queries.append(f"{clean_name(title)} {clean_name(artist)} {clean_name(album)}")
+    if artist_key:
+        queries.append(f"{clean_name(title)} {clean_name(artist)}")
+    if album_key:
+        queries.append(f"{clean_name(title)} {clean_name(album)}")
+    queries.append(clean_name(title))
+
+    best = None
+    best_score = -1
+    for query in queries:
+        for candidate in itunes_search(query, "song", 15):
+            if not candidate.get("artworkUrl100"):
+                continue
+            track_key = norm_text(clean_name(candidate.get("trackName")))
+            if not track_key:
+                continue
+            # Ein bekannter Interpret muss auch passen (schützt vor Cover-Versionen)
+            cand_artist = norm_text(candidate.get("artistName"))
+            artist_match = bool(artist_key) and (cand_artist == artist_key or
+                                                 artist_key in cand_artist or
+                                                 cand_artist in artist_key)
+            if artist_key and not artist_match:
+                continue
+            cand_album = norm_text(clean_name(candidate.get("collectionName")))
+            title_match = (track_key == title_key or track_key in title_key
+                           or title_key in track_key)
+            fuzzy_match = False
+            if not title_match:
+                # Kleine Tippfehler im Titel erlauben, aber nur bei sicherem Artist/Album
+                ratio = difflib.SequenceMatcher(None, title_key, track_key).ratio()
+                album_strong = bool(album_key and cand_album and
+                                    (cand_album == album_key or album_key in cand_album
+                                     or cand_album in album_key))
+                if ratio >= 0.88 and (artist_match or album_strong):
+                    title_match = True
+                    fuzzy_match = True
+            if not title_match:
+                continue
+            score = 1
+            if track_key == title_key:
+                score += 4
+            elif not fuzzy_match:
+                score += 2
+            if artist_match and cand_artist == artist_key:
+                score += 3
+            if album_key and cand_album:
+                # Gleiches Album ist viel besser als eine willkürliche Compilation
+                if cand_album == album_key:
+                    score += 6
+                elif album_key in cand_album or cand_album in album_key:
+                    score += 3
+                else:
+                    score -= 2
+            if not artist_key:
+                score += min(candidate.get("_rank", 0) / 500000.0, 1.0)
+            if score > best_score:
+                best = candidate
+                best_score = score
+        if best is not None and best_score >= 10:
+            break
+    return fill_deezer_year(best)
 
 
 def itunes_album_info(folder_name, sample_title="", sample_artist=""):
@@ -257,6 +586,7 @@ def itunes_album_info(folder_name, sample_title="", sample_artist=""):
     # Wenn der Interpret bekannt ist, muss auch der Interpret passen
     if has_artist and not artist_seen:
         return None
+    fill_deezer_year(result)
 
     album = result.get("collectionName", "")
     artist = result.get("artistName", "")
@@ -433,32 +763,91 @@ class Api:
                 if window: window.evaluate_js(f"updateDownloadProgress({p})")
             except: pass
 
+    @staticmethod
+    def _seconds(value):
+        """Macht aus '3:45' oder 225 eine Zahl in Sekunden."""
+        if isinstance(value, (int, float)):
+            return int(value)
+        if isinstance(value, str):
+            total = 0
+            for part in value.split(':'):
+                if part.strip().isdigit():
+                    total = total * 60 + int(part)
+            return total
+        return 0
+
+    @staticmethod
+    def _is_video_url(query):
+        q = query.lower()
+        return q.startswith('http') and ('youtu' in q or 'soundcloud' in q)
+
+    def _song_from_url(self, url):
+        """Liefert einen Treffer direkt fuer einen eingefuegten Link."""
+        try:
+            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True,
+                                   'ffmpeg_location': FFMPEG_PATH}) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as exc:
+            return {"error": str(exc)}
+        return [{
+            'title': info.get('title', 'Unknown'),
+            'url': info.get('webpage_url') or url,
+            'duration': self._seconds(info.get('duration')),
+            'thumbnail': info.get('thumbnail') or '',
+            'artist': info.get('artist') or info.get('creator') or info.get('uploader', ''),
+            'album': info.get('album', ''),
+        }]
+
     def search_song(self, query):
+        query = (query or '').strip()
+        if not query:
+            return {"error": "empty search"}
+        # Ein eingefuegter Link wird direkt geladen, nicht gesucht
+        if self._is_video_url(query):
+            return self._song_from_url(query)
+
         ydl_opts = {
             'quiet': True,
+            'no_warnings': True,
             'ffmpeg_location': FFMPEG_PATH,
             'extract_flat': True,
         }
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(f"ytmusicsearch5:{query}", download=False)
-                entries = []
-                for e in info.get('entries', []):
-                    url = e.get('url') or e.get('webpage_url', '')
-                    if not url:
-                        video_id = e.get('id', '')
-                        if video_id:
-                            url = f"https://music.youtube.com/watch?v={video_id}"
-                    entries.append({
-                        'title': e.get('title', 'Unknown'),
-                        'url': url,
-                        'duration': e.get('duration') or e.get('duration_string', 0),
-                        'thumbnail': e.get('thumbnail', ''),
-                        'artist': e.get('artist') or e.get('channel') or e.get('uploader', ''),
-                        'album': e.get('album', ''),
-                    })
+        last_error = ""
+        # ytsearch geht immer, ytmusicsearch nur in manchen yt-dlp Versionen
+        for target in (f"ytsearch5:{query}", f"ytmusicsearch5:{query}"):
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(target, download=False)
+            except Exception as exc:
+                last_error = str(exc)
+                continue
+
+            entries = []
+            for e in info.get('entries') or []:
+                url = e.get('url') or e.get('webpage_url', '')
+                video_id = e.get('id', '')
+                if not url and video_id:
+                    url = f"https://music.youtube.com/watch?v={video_id}"
+                if not url:
+                    continue
+                thumb = e.get('thumbnail') or ''
+                if not thumb:
+                    for t in (e.get('thumbnails') or []):
+                        if t.get('url'):
+                            thumb = t['url']
+                if not thumb and video_id:
+                    thumb = f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+                entries.append({
+                    'title': e.get('title', 'Unknown'),
+                    'url': url,
+                    'duration': self._seconds(e.get('duration') or e.get('duration_string')),
+                    'thumbnail': thumb,
+                    'artist': e.get('artist') or e.get('channel') or e.get('uploader', ''),
+                    'album': e.get('album', ''),
+                })
+            if entries:
                 return entries
-        except Exception as e: return {"error": str(e)}
+        return {"error": last_error or "no results"}
 
     def download_track(self, yt_url, use_spotify=False):
         try:
@@ -501,17 +890,27 @@ class Api:
             return {"status": "success", "filename": clean_name}
         except Exception as e: return {"status": "error", "message": str(e)}
 
-    def _apply_tags(self, file_path, yt_title, artist="Unknown Artist", album="", thumb_path=None):
+    def _apply_tags(self, file_path, yt_title, artist="Unknown Artist", album="", thumb_path=None,
+                    cover_data=None, cover_mime=None):
         try:
-            audio = MP3(file_path, ID3=ID3)
+            try:
+                audio = MP3(file_path, ID3=ID3)
+            except ID3NoHeaderError:
+                # Frisch geladene Datei hat noch keine ID3-Tags
+                audio = MP3(file_path)
+                audio.add_tags()
+            if audio.tags is None:
+                audio.add_tags()
             audio.tags.add(TIT2(encoding=3, text=yt_title))
             audio.tags.add(TPE1(encoding=3, text=artist))
             audio.tags.add(TALB(encoding=3, text=album or "Inferno Downloads"))
-            if thumb_path:
+            if thumb_path and not cover_data:
                 with open(thumb_path, 'rb') as f:
-                    thumb_data = f.read()
-                mime = "image/jpeg" if thumb_path.endswith(('.jpg', '.jpeg')) else "image/png" if thumb_path.endswith('.png') else "image/webp"
-                audio.tags.add(APIC(encoding=3, mime=mime, type=3, desc='Cover', data=thumb_data))
+                    cover_data = f.read()
+                cover_mime = ("image/jpeg" if thumb_path.endswith(('.jpg', '.jpeg'))
+                              else "image/png" if thumb_path.endswith('.png') else "image/webp")
+            if cover_data:
+                audio.tags.add(APIC(encoding=3, mime=cover_mime or 'image/jpeg', type=3, desc='Cover', data=cover_data))
             audio.save()
         except: pass
 
@@ -602,6 +1001,14 @@ class Api:
                             cover_mime = tag.mime
                             break
             
+            # Cover auch finden, wenn es nicht als MP3-APIC-Frame gespeichert ist
+            if raw_cover_data is None:
+                found_cover = find_cover(path_str)
+                if found_cover:
+                    raw_cover_data, cover_mime = found_cover
+                    metadata["cover"] = (f"data:{cover_mime};base64,"
+                                         f"{base64.b64encode(raw_cover_data).decode('utf-8')}")
+
             # Dateien ohne Tags: "Interpret - Titel" aus dem Dateinamen lesen
             if metadata["artist"] == "Unknown Artist" and metadata["title"] == base_name and " - " in base_name:
                 artist_part, title_part = base_name.split(" - ", 1)
@@ -814,6 +1221,68 @@ class Api:
             with open(path, "rb") as img_file:
                 return f"data:image/png;base64,{base64.b64encode(img_file.read()).decode('utf-8')}"
         return None
+
+    # --- NUTZER-ALBEN ---
+
+    def load_albums(self):
+        """Laedt die selbst gebauten Alben."""
+        if not ALBUMS_FILE.exists():
+            return []
+        try:
+            with open(ALBUMS_FILE, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except:
+            return []
+
+    def save_albums_list(self, albums):
+        """Speichert die Liste der selbst gebauten Alben."""
+        try:
+            with open(ALBUMS_FILE, 'w', encoding='utf-8') as f:
+                json.dump(albums or [], f, indent=4, ensure_ascii=False)
+            return True
+        except:
+            return False
+
+    def select_album_cover(self):
+        """Bild fuer ein Album waehlen, zurueck kommt eine data URL."""
+        root = tk.Tk(); root.withdraw()
+        path = filedialog.askopenfilename(filetypes=[("Image files", "*.jpg *.jpeg *.png *.webp")])
+        root.destroy()
+        if not path:
+            return None
+        return image_file_data_url(path)
+
+    def download_album_track(self, yt_url, title, artist, album, cover=None):
+        """Laedt einen Song und schreibt Albumname, Artist und Album-Cover in die Datei."""
+        try:
+            if not yt_url:
+                return {"status": "error", "message": "no url"}
+            name = "".join(c for c in (title or 'Unknown') if c.isalnum() or c in (' ', '.', '_')).strip()
+            if not name:
+                name = "track"
+            base = os.path.join(self.current_path, name)
+            if os.path.exists(base + ".mp3"):
+                base = base + " " + time.strftime("%Y%m%d-%H%M%S")
+            final_path = base + ".mp3"
+            ydl_opts = {
+                'format': 'bestaudio/best',
+                'outtmpl': base,
+                'quiet': True,
+                'ffmpeg_location': FFMPEG_PATH,
+                'postprocessors': [
+                    {'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'},
+                ],
+            }
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([yt_url])
+            if not os.path.exists(final_path):
+                return {"status": "error", "message": "download failed"}
+            cover_data, cover_mime = cover_from_data_url(cover)
+            self._apply_tags(final_path, title or name, artist or 'Unknown Artist',
+                             album or 'Inferno Downloads', None, cover_data, cover_mime)
+            return {"status": "success", "path": final_path, "title": title or name}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
     
     
     # --- ALBUM DATEN AUTOMATISCH ERGAENZEN ---
@@ -834,6 +1303,10 @@ class Api:
                     entry["cover"] = any(isinstance(t, APIC) for t in tags.values())
             except:
                 pass
+            # Nur ein eingebettetes Cover zaehlt. Ein Ordnerbild gilt nicht
+            # fuer alle Songs (z. B. in einem Genre-Ordner).
+            if not entry["cover"]:
+                entry["cover"] = bool(embedded_cover(path))
             entry["needs"] = (
                 not entry["title"] or not entry["album"] or
                 entry["album"].lower() == "unknown album" or
@@ -851,17 +1324,27 @@ class Api:
 
         folder_name = clean_name(Path(folder).name)
 
-        # Ordner mit vielen Interpreten sind Genre-Ordner, keine Alben
-        known_artists = {norm_text(e["artist"]) for e in entries
+        # Ordner mit vielen Interpreten oder Alben sind Sammlungen, keine Alben
+        known_artists = {norm_text(e["artist"]): e["artist"] for e in entries
                          if e["artist"] and e["artist"].lower() != "unknown artist"}
-        if len(known_artists) > 1 or len(entries) > 40:
+        known_albums = {norm_text(e["album"]): e["album"] for e in entries
+                        if e["album"] and e["album"].lower() != "unknown album"}
+        # Nur ein Teil der Dateien im Ordner gewaehlt? Dann keine Album-Suche
+        # ueber den Ordnernamen (z. B. zwei Songs aus einem Genre-Ordner).
+        try:
+            direct_audio = [p for p in Path(folder).iterdir()
+                            if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
+        except Exception:
+            direct_audio = entries
+        if (len(known_artists) > 1 or len(known_albums) > 1 or len(entries) > 40
+                or len(direct_audio) > len(entries)):
             return {"folder": folder_name, "path": folder, "found": False, "mixed": True,
                     "files": len(entries)}
 
-        # "Artist - Album" im Ordnernamen nutzen
-        artist_hint = entries[0]["artist"]
-        album_hint = folder_name
-        if " - " in folder_name:
+        # Album- und Artist-Tags aus den Dateien haben Vorrang vor dem Ordnernamen
+        artist_hint = next(iter(known_artists.values())) if known_artists else entries[0]["artist"]
+        album_hint = next(iter(known_albums.values())) if known_albums else folder_name
+        if not known_albums and " - " in folder_name:
             left, right = folder_name.split(" - ", 1)
             if left.strip() and right.strip():
                 artist_hint = left.strip()
@@ -875,7 +1358,7 @@ class Api:
 
         by_name = {}
         for track in info["tracks"]:
-            name = norm_text(track.get("trackName"))
+            name = norm_text(clean_name(track.get("trackName")))
             if name:
                 by_name[name] = track
 
@@ -906,32 +1389,134 @@ class Api:
             "cover": info["cover"], "files": changes,
         }
 
-    def start_tag_preview(self):
-        """Startet die Suche nach fehlenden Album-Daten im Hintergrund."""
+    def _plan_for_song(self, path):
+        """Macht einen Plan für eine einzelne Datei (kein komplettes Album)."""
+        entry = self._read_album_gaps([path])[0]
+        if not entry["needs"]:
+            return None
+
+        stem = Path(path).stem
+        file_artist, file_title = split_filename(stem)
+        tag_title = entry["title"]
+        tag_artist = entry["artist"]
+
+        title_missing = (not tag_title or
+                         norm_text(tag_title) in (norm_text(stem), norm_text(file_title)))
+        artist_missing = not tag_artist or tag_artist.lower() == "unknown artist"
+        album_missing = not entry["album"] or entry["album"].lower() == "unknown album"
+
+        search_title = file_title if title_missing else tag_title
+        search_artist = file_artist if artist_missing else tag_artist
+        if not search_title:
+            return None
+        # Kein Artist in der Datei? Dann den Ordnernamen "Interpret - Album" fragen
+        if not search_artist:
+            parent_artist, _parent_album = split_filename(Path(path).parent.name)
+            if parent_artist:
+                search_artist = parent_artist
+
+        search_album = entry["album"] if not album_missing else ""
+        candidate = itunes_song_info(search_title, search_artist, search_album)
+        # Dateiname mit Tracknummer: "08 Titel" ohne Treffer noch ohne Nummer versuchen
+        if not candidate and re.match(r'^\d{1,2}\s+', search_title):
+            retry_title = re.sub(r'^\d{1,2}\s+', '', search_title).strip()
+            if retry_title:
+                candidate = itunes_song_info(retry_title, search_artist, search_album)
+        if not candidate:
+            return {"folder": stem, "song": True, "found": False, "files": 0}
+
+        change = {
+            "path": str(path),
+            "title": candidate.get("trackName", "") if title_missing else "",
+            "artist": candidate.get("artistName", "") if artist_missing else "",
+            "album": candidate.get("collectionName", "") if album_missing else "",
+            "year": (candidate.get("releaseDate") or "")[:4] if not entry["year"] else "",
+            "cover": re.sub(r'/100x100bb\.(jpg|png)', r'/600x600bb.\1',
+                            candidate.get("artworkUrl100", "")),
+            "needs_cover": not entry["cover"],
+        }
+        # Nichts zu tun? Dann kein Treffer melden
+        if not any(change[k] for k in ("title", "artist", "album", "year")) and \
+                not (change["needs_cover"] and change["cover"]):
+            return None
+
+        return {
+            "folder": stem, "song": True, "found": True,
+            "title": change["title"] or entry["title"] or stem,
+            "album": change["album"] or entry["album"],
+            "artist": change["artist"] or entry["artist"],
+            "year": change["year"] or entry["year"],
+            "cover": change["cover"], "files": [change],
+        }
+
+    def pick_tag_files(self, mode="files"):
+        """Oeffnet einen Auswahl-Dialog. mode: 'files' oder 'folders'."""
+        try:
+            target = webview.windows[0] if webview.windows else window
+            dialog = getattr(webview, "FileDialog", None)
+            if dialog is not None:
+                kind = dialog.OPEN if mode == "files" else dialog.FOLDER
+            else:
+                kind = webview.OPEN_DIALOG if mode == "files" else webview.FOLDER_DIALOG
+            file_types = ('Music (*.mp3;*.MP3)',) if mode == "files" else ()
+            result = target.create_file_dialog(kind, directory=self.current_path,
+                                              allow_multiple=True, file_types=file_types)
+        except Exception as exc:
+            return {"paths": [], "error": str(exc)}
+        if not result:
+            return {"paths": []}
+        if isinstance(result, str):
+            result = [result]
+        return {"paths": [str(p) for p in result]}
+
+    def start_tag_preview(self, mode="all", paths=None):
+        """Startet die Suche nach fehlenden Album-Daten im Hintergrund.
+
+        mode 'all' = ganzer Musikordner, sonst gewaehlte Dateien/Ordner.
+        """
         if self._tag_job.get("state") == "running":
             return {"state": "running"}
+        paths = paths or []
+        use_paths = mode != "all"
+        if use_paths and not paths:
+            # Nichts ausgewaehlt: nicht heimlich alle Ordner scannen
+            self._tag_plan = []
+            self._tag_job = {"state": "error", "done": 0, "total": 0, "summary": [],
+                             "error": "nothing selected"}
+            return {"state": "error", "error": "nothing selected"}
         self._tag_job = {"state": "running", "done": 0, "total": 0, "summary": [], "error": ""}
         self._tag_plan = []
 
         def _work():
             job = self._tag_job
             try:
-                root = Path(self.current_path)
+                files = []
+                if use_paths:
+                    for raw in paths:
+                        target = Path(str(raw))
+                        if target.is_dir():
+                            files.extend(f for f in target.rglob('*') if f.suffix.lower() == '.mp3')
+                        elif target.is_file() and target.suffix.lower() == '.mp3':
+                            files.append(target)
+                else:
+                    files = [f for f in Path(self.current_path).rglob('*') if f.suffix.lower() == '.mp3']
+
                 folders = {}
-                for file in root.rglob('*'):
-                    if file.suffix.lower() == '.mp3':
-                        folders.setdefault(str(file.parent), []).append(file)
+                for file in files:
+                    folders.setdefault(str(file.parent), []).append(file)
                 job["total"] = len(folders)
+                job["phase"] = "folders"
 
                 plan = []
                 summary = []
+                loose_songs = []
                 for folder, files in folders.items():
                     item = self._plan_for_folder(folder, files)
                     job["done"] += 1
                     if not item:
                         continue
-                    plan.append(item)
                     if item["found"]:
+                        plan.append(item)
                         summary.append({
                             "folder": item["folder"], "found": True, "album": item["album"],
                             "artist": item["artist"], "year": item["year"], "cover": item["cover"],
@@ -940,11 +1525,54 @@ class Api:
                     elif item.get("mixed"):
                         summary.append({"folder": item["folder"], "found": False,
                                         "mixed": True, "count": item["files"]})
+                        loose_songs.extend(files)
                     else:
                         summary.append({"folder": item["folder"], "found": False, "count": item["files"]})
+                        loose_songs.extend(files)
+
+                # Danach jede Datei einzeln suchen (gemischte Ordner, keine Album-Treffer)
+                job["phase"] = "songs"
+                job["done"] = len(folders)
+                songs = loose_songs[:1500 if use_paths else 400]
+                job["song_done"] = 0
+                job["song_total"] = len(songs)
+                checked = len(summary)
+
+                if songs:
+                    import time as _time
+                    from concurrent.futures import ThreadPoolExecutor, as_completed
+                    # Mehrere Abfragen gleichzeitig, damit der Scan nicht zu lange dauert
+                    deadline = _time.time() + 240
+                    with ThreadPoolExecutor(max_workers=4) as pool:
+                        futures = [pool.submit(self._plan_for_song, p) for p in songs]
+                        for future in as_completed(futures):
+                            if _time.time() > deadline:
+                                for f in futures:
+                                    f.cancel()
+                                break
+                            job["song_done"] += 1
+                            checked += 1
+                            try:
+                                item = future.result()
+                            except Exception:
+                                item = None
+                            if not item:
+                                continue
+                            if not item.get("found"):
+                                summary.append({"folder": item["folder"], "song": True,
+                                                "found": False, "count": 1})
+                                continue
+                            plan.append(item)
+                            summary.append({
+                                "folder": item["folder"], "song": True, "found": True,
+                                "title": item.get("title", ""),
+                                "album": item["album"], "artist": item["artist"],
+                                "year": item["year"], "cover": item["cover"], "count": 1,
+                            })
 
                 self._tag_plan = plan
                 job["summary"] = summary
+                job["checked"] = checked
                 job["state"] = "done"
             except Exception as exc:
                 job["error"] = str(exc)
@@ -959,6 +1587,10 @@ class Api:
             "state": self._tag_job.get("state", "idle"),
             "done": self._tag_job.get("done", 0),
             "total": self._tag_job.get("total", 0),
+            "phase": self._tag_job.get("phase", "folders"),
+            "song_done": self._tag_job.get("song_done", 0),
+            "song_total": self._tag_job.get("song_total", 0),
+            "checked": self._tag_job.get("checked", 0),
             "summary": self._tag_job.get("summary", []),
             "error": self._tag_job.get("error", ""),
         }
