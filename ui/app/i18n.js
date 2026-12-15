@@ -182,7 +182,7 @@ const I18N = {
         'album.sub': '{artist} | {n} songs',
 
         'dl.title': 'INFERNO DOWNLOADER',
-        'dl.placeholder': 'Enter song name or YouTube link...',
+        'dl.placeholder': 'Song name, YouTube link or playlist link...',
         'dl.search': 'Search',
         'dl.spotify': 'Detailed Version (Spotify Metadata)',
         'dl.download_now': 'DOWNLOAD NOW',
@@ -199,6 +199,10 @@ const I18N = {
         'dl.failed_msg': '\u274C Download failed. {msg}',
         'dl.try_other': 'Try another song.',
         'dl.added': 'Added "{title}" to {album}.',
+        'dl.playlist_found': 'Playlist "{title}" with {n} songs',
+        'dl.download_playlist': 'DOWNLOAD PLAYLIST ({n})',
+        'dl.playlist_progress': 'Downloading {n}/{total}: {song}',
+        'dl.playlist_done': 'Playlist done: {done} downloaded, {failed} failed.',
 
         'radio.internet': 'Internet Radio',
         'radio.edit_name': '\u270F Edit Name',
@@ -401,7 +405,7 @@ const I18N = {
         'album.sub': '{artist} | {n} Songs',
 
         'dl.title': 'INFERNO DOWNLOADER',
-        'dl.placeholder': 'Songname oder YouTube-Link eingeben...',
+        'dl.placeholder': 'Songname, YouTube-Link oder Playlist-Link eingeben...',
         'dl.search': 'Suchen',
         'dl.spotify': 'Detaillierte Version (Spotify-Metadaten)',
         'dl.download_now': 'JETZT LADEN',
@@ -418,6 +422,10 @@ const I18N = {
         'dl.failed_msg': '\u274C Download fehlgeschlagen. {msg}',
         'dl.try_other': 'Versuche einen anderen Song.',
         'dl.added': '„{title}“ zu {album} hinzugefügt.',
+        'dl.playlist_found': 'Playlist „{title}“ mit {n} Songs',
+        'dl.download_playlist': 'PLAYLIST LADEN ({n})',
+        'dl.playlist_progress': 'Lade {n}/{total}: {song}',
+        'dl.playlist_done': 'Playlist fertig: {done} geladen, {failed} fehlgeschlagen.',
 
         'radio.internet': 'Internet-Radio',
         'radio.edit_name': '\u270F Namen ändern',

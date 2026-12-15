@@ -874,6 +874,29 @@
             color: var(--red);
         }
 
+        .dl-playlist-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid var(--red);
+            border-radius: 8px;
+        }
+
+        .dl-playlist-title {
+            font-weight: bold;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dl-confirm-btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
         /* Checkbox Style */
         .container {
             display: block;

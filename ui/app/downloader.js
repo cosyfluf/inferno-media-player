@@ -91,6 +91,11 @@ async function searchYT() {
         return;
     }
 
+    if (results.playlist) {
+        renderPlaylistSearch(results);
+        return;
+    }
+
     status.innerText = t('dl.select_version');
     results.forEach(item => {
         const div = document.createElement('div');
@@ -112,6 +117,103 @@ async function searchYT() {
 document.getElementById('dl-input').addEventListener('keydown', (event) => {
     if (event.code === 'Enter') searchYT();
 });
+
+function renderPlaylistSearch(playlist) {
+    const status = document.getElementById('dl-status');
+    const resultsDiv = document.getElementById('dl-results');
+    const entries = playlist.entries || [];
+    status.innerText = t('dl.playlist_found', { title: playlist.title || 'Playlist', n: entries.length });
+    resultsDiv.innerHTML = '';
+    document.getElementById('dl-step-2').style.display = 'none';
+
+    const bar = document.createElement('div');
+    bar.className = 'dl-playlist-bar';
+    const info = document.createElement('div');
+    info.className = 'dl-playlist-title';
+    info.textContent = playlist.title || 'Playlist';
+    const btn = document.createElement('button');
+    btn.className = 'dl-confirm-btn';
+    btn.id = 'dl-playlist-btn';
+    btn.textContent = t('dl.download_playlist', { n: entries.length });
+    btn.onclick = () => startPlaylistDownload(playlist);
+    bar.appendChild(info);
+    bar.appendChild(btn);
+    resultsDiv.appendChild(bar);
+
+    entries.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'dl-result-item';
+        const artist = item.artist ? ' | ' + item.artist : '';
+        const album = item.album ? ' • ' + item.album : '';
+        div.innerHTML = `
+            <img src="${item.thumbnail}">
+            <div>
+                <div style="font-weight:bold">${item.title}</div>
+                <div style="font-size:0.8em; color:#888">${Math.floor(item.duration/60)}:${(item.duration%60).toString().padStart(2,'0')}${artist}${album}</div>
+            </div>
+        `;
+        div.onclick = () => selectForDownload(item);
+        resultsDiv.appendChild(div);
+    });
+}
+
+async function startPlaylistDownload(playlist) {
+    const entries = (playlist && playlist.entries) || [];
+    if (entries.length === 0) return;
+    const useSpotify = document.getElementById('dl-spotify').checked;
+    const status = document.getElementById('dl-status');
+    const btn = document.getElementById('dl-playlist-btn');
+    if (btn) btn.disabled = true;
+    document.getElementById('dl-step-2').style.display = 'none';
+
+    const album = (dlAlbumId && typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
+    let done = 0;
+    let failed = 0;
+
+    for (let i = 0; i < entries.length; i++) {
+        const item = entries[i];
+        status.innerText = t('dl.playlist_progress', {
+            n: i + 1, total: entries.length, song: item.title || ''
+        });
+        let response;
+        if (album) {
+            response = await callApi('download_album_track', item.url, item.title,
+                album.artist, album.name, album.cover || '');
+        } else {
+            response = await callApi('download_track', item.url, useSpotify);
+        }
+        if (response && response.status === 'success') {
+            done++;
+            if (album) {
+                album.tracks = album.tracks || [];
+                const path = response.path || '';
+                const already = album.tracks.some(p => String(p).replace(/\\/g, '/') === path.replace(/\\/g, '/'));
+                if (path && !already) album.tracks.push(path);
+            }
+        } else {
+            failed++;
+        }
+    }
+
+    status.innerText = t('dl.playlist_done', { done: done, failed: failed });
+    if (btn) btn.disabled = false;
+
+    if (album) {
+        await saveUserAlbums();
+        if (typeof refreshPlaylist === 'function') await refreshPlaylist();
+        if (typeof renderHome === 'function') renderHome();
+        const albumId = album.id;
+        setTimeout(() => {
+            closeDownloader();
+            if (typeof openAlbumDetail === 'function') openAlbumDetail(albumId);
+        }, 800);
+    } else {
+        setPlaylistLoading(true);
+        const newFiles = await callApi('scan_folder');
+        setPlaylistLoading(false);
+        if (newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
+    }
+}
 
 let selectedYTItem = null;
 

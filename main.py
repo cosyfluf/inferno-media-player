@@ -992,6 +992,11 @@ class Api:
         q = query.lower()
         return q.startswith('http') and ('youtu' in q or 'soundcloud' in q)
 
+    @staticmethod
+    def _is_playlist_url(query):
+        q = query.lower()
+        return ('list=' in q) or ('/playlist' in q) or ('/sets/' in q)
+
     def _song_from_url(self, url):
         """Liefert einen Treffer direkt fuer einen eingefuegten Link."""
         try:
@@ -1009,12 +1014,57 @@ class Api:
             'album': info.get('album', ''),
         }]
 
+    def _playlist_from_url(self, url):
+        """Liefert alle Songs einer Playlist (z.B. YouTube), fuer den Komplett-Download."""
+        opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'extract_flat': 'in_playlist',
+            'ffmpeg_location': FFMPEG_PATH,
+        }
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as exc:
+            return {"error": str(exc)}
+        entries = []
+        for e in info.get('entries') or []:
+            if not e:
+                continue
+            video_id = e.get('id', '')
+            entry_url = e.get('url') or e.get('webpage_url') or ''
+            if not entry_url.startswith('http'):
+                if video_id:
+                    entry_url = f"https://www.youtube.com/watch?v={video_id}"
+                else:
+                    continue
+            thumb = e.get('thumbnail') or ''
+            if not thumb and video_id:
+                thumb = f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+            entries.append({
+                'title': e.get('title', 'Unknown'),
+                'url': entry_url,
+                'duration': self._seconds(e.get('duration') or e.get('duration_string')),
+                'thumbnail': thumb,
+                'artist': e.get('artist') or e.get('channel') or e.get('uploader', ''),
+                'album': e.get('album', ''),
+            })
+        if not entries:
+            return {"error": "no entries"}
+        return {
+            'playlist': True,
+            'title': info.get('title') or 'Playlist',
+            'entries': entries,
+        }
+
     def search_song(self, query):
         query = (query or '').strip()
         if not query:
             return {"error": "empty search"}
         # Ein eingefuegter Link wird direkt geladen, nicht gesucht
         if self._is_video_url(query):
+            if self._is_playlist_url(query):
+                return self._playlist_from_url(query)
             return self._song_from_url(query)
 
         ydl_opts = {
