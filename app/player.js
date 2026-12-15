@@ -167,9 +167,14 @@ function playMedia(meta) {
         current = video;
         video.style.display = "block";
 
-        // Reset theme to default Red for videos
-        currentThemeColor = { r: 255, g: 0, b: 0 };
-        document.documentElement.style.setProperty('--red', '#ff0000');
+        // Akzentfarbe des gewaehlten Themes behalten
+        if (window.InfernoTheme) {
+            currentThemeColor = window.InfernoTheme.accentRgb();
+            window.InfernoTheme.apply();
+        } else {
+            currentThemeColor = { r: 255, g: 0, b: 0 };
+            document.documentElement.style.setProperty('--red', '#ff0000');
+        }
     }
     
     current.load();

@@ -84,7 +84,7 @@
             <svg class="divider-btn" viewBox="0 0 24 24" onclick="openDownloader()">
                 <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
             </svg>
-            <span id="back-to-local" style="display: none; cursor: pointer; font-size: 12px; color: #ff4444;" onclick="backToLocalFiles()">⬅ Back</span>
+            <span id="back-to-local" style="display: none; cursor: pointer; font-size: 12px; color: var(--t-light-accent-2);" onclick="backToLocalFiles()">⬅ Back</span>
         </div>
 
         <div id="playlist-loader" class="loader-container" style="display: none;">
@@ -300,6 +300,44 @@
             <!-- TAB: APPEARANCE -->
             <section id="tab-appearance" class="settings-tab-pane">
                 <h2 class="section-title-large">Appearance</h2>
+                <div class="setting-block-vertical">
+                    <label class="label-main">THEMES</label>
+                    <p class="desc-main">Choose a theme, change the colors or create your own theme.</p>
+                    <div id="theme-list" class="theme-list"></div>
+                    <div class="theme-editor">
+                        <div class="theme-editor-title">CUSTOMIZE THEME / NEW THEME</div>
+                        <div id="theme-preview" class="theme-preview">
+                            <div class="theme-preview-bar"></div>
+                            <div class="theme-preview-card">
+                                <span class="theme-preview-dot"></span>
+                                <div class="theme-preview-lines">
+                                    <span class="theme-preview-line"></span>
+                                    <span class="theme-preview-line short"></span>
+                                </div>
+                                <span id="theme-preview-name" class="theme-preview-name">Inferno Red</span>
+                            </div>
+                        </div>
+                        <div class="theme-form-row">
+                            <label class="theme-field">
+                                <span>NAME</span>
+                                <input type="text" id="theme-name-input" maxlength="28" placeholder="My Theme" autocomplete="off" oninput="onThemeEditorInput()">
+                            </label>
+                            <label class="theme-field">
+                                <span>ACCENT COLOR</span>
+                                <input type="color" id="theme-accent-input" value="#ff0000" oninput="onThemeEditorInput()">
+                            </label>
+                            <label class="theme-field">
+                                <span>BACKGROUND</span>
+                                <input type="color" id="theme-dark-input" value="#050000" oninput="onThemeEditorInput()">
+                            </label>
+                        </div>
+                        <div class="theme-actions">
+                            <button class="discord-btn" id="theme-save-btn" onclick="saveThemeEditor()">SAVE AS NEW THEME</button>
+                            <button class="discord-btn-outline" id="theme-new-btn" onclick="newThemeEditor()">NEW THEME</button>
+                            <button class="discord-btn-outline" id="theme-delete-btn" onclick="deleteEditingTheme()" style="display: none;">DELETE</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="setting-block">
                     <div class="setting-info">
                         <label class="label-main">DYNAMIC THEME</label>
@@ -559,6 +597,7 @@
     <script src="app/favourites.js"></script>
     <script src="app/downloader.js"></script>
     <script src="app/albums.js"></script>
+    <script src="app/themes.js"></script>
     <script src="app/menu.js"></script>
     <script src="app/radio.js"></script>
     <script src="app/plugins.js"></script>

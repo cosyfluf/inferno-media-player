@@ -8,6 +8,9 @@ function toggleSettings(show) {
     const overlay = document.getElementById('settings-overlay');
     if (show) {
         overlay.style.display = 'flex';
+        if (window.InfernoTheme && window.InfernoTheme.refreshSettings) {
+            window.InfernoTheme.refreshSettings();
+        }
         const mainVolume = document.getElementById('volume-slider');
         const settingsVolume = document.getElementById('settings-volume');
         if (mainVolume && settingsVolume) {
@@ -20,6 +23,9 @@ function toggleSettings(show) {
             if (ag && cfg) ag.checked = cfg.ambient_glow === true;
         });
     } else {
+        if (window.InfernoTheme && window.InfernoTheme.cancelPreview) {
+            window.InfernoTheme.cancelPreview();
+        }
         overlay.style.display = 'none';
     }
 }

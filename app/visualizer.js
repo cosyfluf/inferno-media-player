@@ -127,7 +127,8 @@ function renderVisualizerFrame() {
     visPhase += 0.02;
 
     const theme = (typeof isDynamicColorEnabled !== 'undefined' && isDynamicColorEnabled)
-        ? currentColor : { r: 255, g: 0, b: 0 };
+        ? currentColor
+        : (window.InfernoTheme ? window.InfernoTheme.accentRgb() : { r: 255, g: 0, b: 0 });
     const bright = visLighten(theme, 0.3);
     const pale = visLighten(theme, 0.68);
     const deep = visDarker(theme, 0.4);
@@ -452,8 +453,8 @@ function toggleDynamicColor(isEnabled) {
     isDynamicColorEnabled = isEnabled;
     
     if (!isEnabled) {
-        // Smoothly transition back to Inferno Red
-        animateColorTransition({ r: 255, g: 0, b: 0 });
+        // Zurueck zur Akzentfarbe des gewaehlten Themes
+        animateColorTransition(window.InfernoTheme ? window.InfernoTheme.accentRgb() : { r: 255, g: 0, b: 0 });
     } else {
         if (cover.style.display !== "none") {
             cover.onload(); 

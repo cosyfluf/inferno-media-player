@@ -718,7 +718,9 @@ class Api:
                 "default_path": str(Path.home() / "Music"),
                 "discord_client_id": "1471223610315247616",
                 "devtools": True,
-                "ambient_glow": False
+                "ambient_glow": False,
+                "theme_id": "inferno",
+                "custom_themes": []
             }
             self.save_config_dict(default)
             return default
@@ -731,9 +733,16 @@ class Api:
                 if "ambient_glow" not in cfg:
                     cfg["ambient_glow"] = False
                     self.save_config_dict(cfg)
+                if "theme_id" not in cfg:
+                    cfg["theme_id"] = "inferno"
+                    self.save_config_dict(cfg)
+                if "custom_themes" not in cfg:
+                    cfg["custom_themes"] = []
+                    self.save_config_dict(cfg)
                 return cfg
         except:
-            return {"default_path": str(Path.home() / "Music"), "devtools": True, "ambient_glow": False}
+            return {"default_path": str(Path.home() / "Music"), "devtools": True,
+                    "ambient_glow": False, "theme_id": "inferno", "custom_themes": []}
 
     def save_config_dict(self, config_dict):
         with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
@@ -755,6 +764,38 @@ class Api:
         self._config["ambient_glow"] = enabled
         self.save_config_dict(self._config)
         return enabled
+
+    @staticmethod
+    def _clean_theme_color(value, fallback):
+        if isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value.strip()):
+            return value.strip().lower()
+        return fallback
+
+    def save_theme(self, theme_id="inferno", custom_themes=None):
+        """Speichert das gewaehlte Theme und die selbst erstellten Themes."""
+        self._config["theme_id"] = str(theme_id or "inferno")[:64]
+        if custom_themes is not None:
+            clean = []
+            if isinstance(custom_themes, list):
+                for item in custom_themes[:20]:
+                    if not isinstance(item, dict):
+                        continue
+                    tid = str(item.get("id") or "").strip()[:64]
+                    name = str(item.get("name") or "").strip()[:28]
+                    if not tid or not name:
+                        continue
+                    clean.append({
+                        "id": tid,
+                        "name": name,
+                        "accent": self._clean_theme_color(item.get("accent"), "#ff0000"),
+                        "dark": self._clean_theme_color(item.get("dark"), "#050000"),
+                    })
+            self._config["custom_themes"] = clean
+        self.save_config_dict(self._config)
+        return {
+            "theme_id": self._config.get("theme_id", "inferno"),
+            "custom_themes": self._config.get("custom_themes", []),
+        }
 
     def _progress_hook(self, d):
         if d['status'] == 'downloading':
