@@ -462,6 +462,15 @@ function showPlayerView() {
 let searchSongs = [];
 let homeFilter = new Set();
 
+// Artist-Suche: Gross/Klein, Akzente und Satzzeichen sind egal.
+function homeSearchNorm(text) {
+    return String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
 // Filter fuer die Suche: Songs, Artists, Albums. Kein Filter = alles.
 function toggleHomeFilter(kind) {
     if (homeFilter.has(kind)) homeFilter.delete(kind);
@@ -479,9 +488,11 @@ function renderHomeResults(query) {
     results.innerHTML = '';
 
     const q = (query || '').trim().toLowerCase();
+    const qArtist = homeSearchNorm(query);
     const active = homeFilter.size > 0;
     const wanted = kind => !active || homeFilter.has(kind);
     const hit = text => !q || String(text || '').toLowerCase().indexOf(q) >= 0;
+    const hitArtist = text => !qArtist || homeSearchNorm(text).indexOf(qArtist) >= 0;
     let blocks = 0;
 
     searchSongs = [];
@@ -500,7 +511,7 @@ function renderHomeResults(query) {
     }
 
     if (wanted('artists')) {
-        const artists = homeArtists().filter(a => hit(a.name));
+        const artists = homeArtists().filter(a => hitArtist(a.name));
         if (artists.length > 0) {
             const block = makeBlock('ARTISTS', artists.length + ' artists', 'card-grid');
             artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
