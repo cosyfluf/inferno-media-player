@@ -54,7 +54,8 @@ function refreshPlaylist() {
     callApi('scan_folder').then(files => {
         if (Array.isArray(files)) {
             renderPlaylist(files);
-            applySearchFilter(document.getElementById('search-input').value);
+            const searchInput = document.getElementById('search-input');
+            if (searchInput && searchInput.value) applySearchFilter(searchInput.value);
         }
         setPlaylistLoading(false);
     });
