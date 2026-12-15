@@ -69,32 +69,81 @@ function homeEmpty(box, text) {
 
 // --- GRUPPEN (aus der Bibliothek gebaut, keine festen Kategorien) ---
 
+// "Artist A, Artist B" gehoert zu Artist A. Gross/Klein zaehlt nicht.
+function homeArtistName(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    const primary = text.split(',')[0].trim();
+    return primary || text;
+}
+
 function homeArtists() {
     const map = new Map();
     playlist.forEach(t => {
-        const name = (t.artist || '').trim();
+        const name = homeArtistName(t.artist);
         if (!name || name.toLowerCase() === 'unknown artist') return;
-        if (!map.has(name)) map.set(name, { name: name, tracks: [], cover: '' });
-        const entry = map.get(name);
+        const key = name.toLowerCase();
+        if (!map.has(key)) map.set(key, { name: name, tracks: [], cover: '', variants: new Map() });
+        const entry = map.get(key);
         entry.tracks.push(t);
+        entry.variants.set(name, (entry.variants.get(name) || 0) + 1);
         if (t.cover && (!entry.cover || (t.has_cover && !entry.hasCover))) {
             entry.cover = t.cover;
             entry.hasCover = !!t.has_cover;
         }
     });
-    return Array.from(map.values())
-        .sort((a, b) => b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
+    const list = Array.from(map.values());
+    list.forEach(entry => {
+        let bestName = entry.name;
+        let bestCount = 0;
+        entry.variants.forEach((count, variant) => {
+            if (count > bestCount) {
+                bestName = variant;
+                bestCount = count;
+            }
+        });
+        entry.name = bestName;
+        delete entry.variants;
+    });
+    return list.sort((a, b) => b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
+}
+
+// Albumname + Haupt-Artist (vor dem Komma) ergeben den Schluessel.
+// So landen Gastbeitraege im selben Album.
+function homeAlbumKey(albumName, artistName) {
+    const album = String(albumName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const artist = homeArtistName(artistName).replace(/\s+/g, ' ').toLowerCase();
+    return album + '|' + artist;
+}
+
+function homeAlbumDisplay(entry) {
+    let bestName = entry.name;
+    let bestNameCount = 0;
+    entry.nameVariants.forEach((count, variant) => {
+        if (count > bestNameCount) { bestName = variant; bestNameCount = count; }
+    });
+    entry.name = bestName;
+
+    let bestArtist = entry.artist;
+    let bestArtistCount = 0;
+    entry.artistVariants.forEach((count, variant) => {
+        if (count > bestArtistCount) { bestArtist = variant; bestArtistCount = count; }
+    });
+    entry.artist = entry.artistVariants.size > 0 ? bestArtist : '';
 }
 
 function homeAlbums() {
     const map = new Map();
     playlist.forEach(t => {
-        const name = (t.album || '').trim();
+        const name = String(t.album || '').trim();
         if (!name || name.toLowerCase() === 'unknown album') return;
-        const key = name.toLowerCase() + '|' + (t.artist || '').toLowerCase();
-        if (!map.has(key)) map.set(key, { name: name, artist: t.artist, tracks: [], cover: '' });
+        const artist = homeArtistName(t.artist) || String(t.artist || '').trim();
+        const key = homeAlbumKey(name, artist);
+        if (!map.has(key)) map.set(key, { name: name, artist: artist, tracks: [], cover: '', nameVariants: new Map(), artistVariants: new Map() });
         const entry = map.get(key);
         entry.tracks.push(t);
+        entry.nameVariants.set(name, (entry.nameVariants.get(name) || 0) + 1);
+        if (artist) entry.artistVariants.set(artist, (entry.artistVariants.get(artist) || 0) + 1);
         if (t.cover && (!entry.cover || (t.has_cover && !entry.hasCover))) {
             entry.cover = t.cover;
             entry.hasCover = !!t.has_cover;
@@ -104,10 +153,13 @@ function homeAlbums() {
     // Selbst gebaute Alben dazu: Cover und Artist kommen vom Nutzer
     if (typeof userAlbums !== 'undefined' && userAlbums) {
         userAlbums.forEach(album => {
-            const key = album.name.toLowerCase() + '|' + (album.artist || '').toLowerCase();
+            const name = String(album.name || '').trim();
+            if (!name) return;
+            const artist = homeArtistName(album.artist) || String(album.artist || '').trim();
+            const key = homeAlbumKey(name, artist);
             let entry = map.get(key);
             if (!entry) {
-                entry = { name: album.name, artist: album.artist, tracks: [], cover: '' };
+                entry = { name: name, artist: artist, tracks: [], cover: '', nameVariants: new Map(), artistVariants: new Map() };
                 map.set(key, entry);
             }
             entry.userAlbumId = album.id;
@@ -121,7 +173,15 @@ function homeAlbums() {
         });
     }
 
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    const list = Array.from(map.values());
+    list.forEach(entry => {
+        homeAlbumDisplay(entry);
+        delete entry.nameVariants;
+        delete entry.artistVariants;
+    });
+    return list.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+        (a.artist || '').localeCompare(b.artist || '', undefined, { sensitivity: 'base' }));
 }
 
 // Album-Kachel: eigenes Album öffnet die Album-Ansicht, sonst die Liste
