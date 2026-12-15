@@ -1,5 +1,7 @@
 import webview
 import os
+import sys
+import atexit
 import base64
 import json
 import tkinter as tk
@@ -1888,8 +1890,39 @@ class Api:
         audio.save(v2_version=3)
 
 
+_PLUGIN_PROCESSES = []
+
+def start_plugin_processes():
+    """Startet alle Python-Plugins (z.B. den Discord-Bot) automatisch mit."""
+    plugins_dir = BASE_DIR / "plugins"
+    if not plugins_dir.exists():
+        return
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    for script in sorted(plugins_dir.glob("*.py")):
+        if script.name.startswith("_"):
+            continue
+        try:
+            proc = subprocess.Popen([sys.executable, str(script)], cwd=str(BASE_DIR), env=env)
+            _PLUGIN_PROCESSES.append(proc)
+        except Exception:
+            pass
+
+def stop_plugin_processes():
+    """Beendet die mitgestarteten Plugin-Prozesse."""
+    for proc in _PLUGIN_PROCESSES:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+        except Exception:
+            pass
+    _PLUGIN_PROCESSES.clear()
+
+atexit.register(stop_plugin_processes)
+
 def run():
     global window
+    start_plugin_processes()
     threading.Thread(target=start_server, daemon=True).start()
     api = Api()
     api.start_folder_watch()
