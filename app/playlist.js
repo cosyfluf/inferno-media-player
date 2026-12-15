@@ -16,7 +16,8 @@ function setSidebarAlbumLabel(title, kind) {
     const head = document.getElementById('sidebar-scope-head');
     if (!label) return;
     if (title) {
-        label.textContent = String(kind || 'Album').toUpperCase() + ' \u00b7 ' + title;
+        const kindName = t('kind.' + String(kind || 'Album').toLowerCase());
+        label.textContent = String(kindName || kind || 'Album').toUpperCase() + ' \u00b7 ' + title;
         if (head) head.style.display = 'flex';
         else label.style.display = 'block';
     } else {
@@ -84,7 +85,7 @@ function renderSidebarItems(tracks, mode) {
             <img class="pl-cover-mini" loading="lazy" src="${coverSrc}" onerror="this.src='alt.png'">
             <div class="pl-text-container">
                 <div class="pl-title">${f.name || f.filename}</div>
-                <div class="pl-artist">${f.artist || 'Unknown Artist'}</div>
+                <div class="pl-artist">${f.artist || t('browse.unknown_artist')}</div>
             </div>
             <svg class="add-to-fav-btn" viewBox="0 0 24 24" onclick="showFavSelector(event, '${escapedPath}')">
                 <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
@@ -223,6 +224,17 @@ window.addEventListener('pywebviewready', () => {
     }
 });
 
+window.addEventListener('language-changed', () => {
+    if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return;
+    if (!Array.isArray(playlist)) return;
+    if (sidebarAlbumScope) {
+        renderSidebarItems(sidebarAlbumScope.tracks, 'album');
+        setSidebarAlbumLabel(sidebarAlbumScope.title, sidebarAlbumScope.kind);
+    } else {
+        renderSidebarItems(playlist, 'library');
+    }
+});
+
 function showPlaylistContextMenu(event, index) {
     event.preventDefault();
     event.stopPropagation();
@@ -239,7 +251,7 @@ function showPlaylistContextMenu(event, index) {
 
     const folderItem = document.createElement('div');
     folderItem.className = 'menu-item';
-    folderItem.innerText = "Show in folder";
+    folderItem.innerText = t('sidebar.show_in_folder');
     folderItem.onclick = (e) => {
         e.stopPropagation();
         showInFolder(item.path);

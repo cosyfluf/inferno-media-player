@@ -6,5 +6,6 @@
     "devtools": false,
     "ambient_glow": true,
     "theme_id": "violet",
-    "custom_themes": []
+    "custom_themes": [],
+    "language": "en"
 }

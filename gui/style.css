@@ -382,6 +382,22 @@
             padding: 0 2px;
         }
 
+        .language-select {
+            background: #111;
+            color: #fff;
+            border: 1px solid var(--t-400);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 13px;
+            cursor: pointer;
+            min-width: 130px;
+        }
+
+        .language-select:focus {
+            outline: none;
+            border-color: var(--red);
+        }
+
         /* LIBRARY- und LOCAL-FILES-Ueberschriften nicht anzeigen */
         #library-header,
         #local-files-header {

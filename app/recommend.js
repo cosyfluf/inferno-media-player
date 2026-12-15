@@ -212,18 +212,18 @@ function buildSuggestedPlaylists() {
     }
 
     // 1) Your Mix: bekannte Artists, Alben, Genres und gelikte Songs
-    pickMix('Your Mix', mixSize, (t, key) => {
+    pickMix(t('mix.your'), mixSize, (track, key) => {
         const jitter = (recHash(key + daySeed + '|yourmix') % 100) / 100;
         if (!hasTaste) return 1 + jitter;
-        const base = recBaseScore(t, taste);
+        const base = recBaseScore(track, taste);
         return base > 0 ? base + jitter : 0;
-    }, { allowAny: !hasTaste });
+    }, { allowAny: !hasTaste, salt: 'Your Mix' });
 
     // 2) More Like <Top Artist>: gleicher Artist oder gleiches Genre
     if (mixes.length > 0) {
-        const title = topArtistName ? ('More Like ' + topArtistName) : 'Artist Mix';
-        pickMix(title, mixSize, (t, key) => {
-            const k = recTrackKeys(t);
+        const title = topArtistName ? t('mix.more', { artist: topArtistName }) : t('mix.artist');
+        pickMix(title, mixSize, (track, key) => {
+            const k = recTrackKeys(track);
             const sameArtist = topArtistName && k.artist === taste.topArtist;
             const sameGenre = taste.topGenre && k.genre === taste.topGenre;
             if (!hasTaste) return 0;
@@ -233,13 +233,13 @@ function buildSuggestedPlaylists() {
                 + (taste.genreW.get(k.genre) || 0) * 0.4
                 + (recHash(key + daySeed + '|more') % 100) / 100;
             return score;
-        });
+        }, { salt: topArtistName ? ('More Like ' + topArtistName) : 'Artist Mix' });
     }
 
     // 3) Discover Mix: wenig gehoerte Songs aus bekannten Artists und Genres
     if (mixes.length > 0 && used.size < playlist.length) {
-        pickMix('Discover Mix', mixSize, (t, key) => {
-            const k = recTrackKeys(t);
+        pickMix(t('mix.discover'), mixSize, (track, key) => {
+            const k = recTrackKeys(track);
             if (!hasTaste) return 0.5 + (recHash(key + daySeed + '|discover') % 100) / 100;
             const aw = taste.artistW.get(k.artist) || 0;
             const alw = taste.albumW.get(k.album) || 0;
@@ -248,19 +248,19 @@ function buildSuggestedPlaylists() {
             const fresh = aw * 1.6 + alw * 0.9 + gw * 1.2
                 - plays * 2.2 - (taste.favCounts.has(key) ? 1.2 : 0);
             return fresh > 0.15 ? fresh + (recHash(key + daySeed + '|discover') % 100) / 100 : 0;
-        }, { allowAny: !hasTaste });
+        }, { allowAny: !hasTaste, salt: 'Discover Mix' });
     }
 
     // 4) Deep Cuts: ein anderer Teil der Bibliothek, selten gehoerte Songs
     if (mixes.length > 0 && used.size < playlist.length) {
-        pickMix('Deep Cuts', mixSize, (t, key) => {
-            const k = recTrackKeys(t);
+        pickMix(t('mix.deep'), mixSize, (track, key) => {
+            const k = recTrackKeys(track);
             const gw = taste.genreW.get(k.genre) || 0;
             const plays = recPlayCount(taste, key);
             const otherGenre = taste.topGenre && k.genre && k.genre !== taste.topGenre ? 1.4 : 0.4;
             return otherGenre + (gw > 0 ? 0.25 : 0.55) - plays * 0.8
                 + (recHash(key + daySeed + '|deep') % 100) / 100;
-        }, { allowAny: true });
+        }, { allowAny: true, salt: 'Deep Cuts' });
     }
 
     return mixes;

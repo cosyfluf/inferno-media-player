@@ -132,7 +132,7 @@ function applyActiveTheme() {
 function updateThemePreview() {
     const nameEl = document.getElementById('theme-preview-name');
     const nameInput = document.getElementById('theme-name-input');
-    if (nameEl) nameEl.textContent = ((nameInput && nameInput.value) || '').trim() || 'My Theme';
+    if (nameEl) nameEl.textContent = ((nameInput && nameInput.value) || '').trim() || t('theme.my');
 }
 
 function renderThemeList() {
@@ -158,7 +158,7 @@ function renderThemeList() {
         if (!BUILTIN_THEMES.some(item => item.id === theme.id)) {
             const tag = document.createElement('span');
             tag.className = 'theme-tag';
-            tag.textContent = 'CUSTOM';
+            tag.textContent = t('theme.custom');
             card.appendChild(tag);
         }
         box.appendChild(card);
@@ -178,7 +178,7 @@ function loadThemeEditor(theme) {
     nameInput.value = theme.name;
     accentInput.value = normalizeHex(theme.accent, '#ff0000');
     darkInput.value = normalizeHex(theme.dark, '#050000');
-    if (saveBtn) saveBtn.textContent = isCustom ? 'SAVE CHANGES' : 'SAVE AS NEW THEME';
+    if (saveBtn) saveBtn.textContent = isCustom ? t('theme.save_changes') : t('settings.save_new_theme');
     if (deleteBtn) deleteBtn.style.display = isCustom ? 'inline-block' : 'none';
     themePreviewDirty = false;
     updateThemePreview();
@@ -212,10 +212,10 @@ function newThemeEditor() {
 
     editingThemeId = null;
     themePreviewDirty = false;
-    nameInput.value = uniqueThemeName('My Theme', null);
+    nameInput.value = uniqueThemeName(t('theme.my'), null);
     accentInput.value = base.accent;
     darkInput.value = base.dark;
-    if (saveBtn) saveBtn.textContent = 'CREATE THEME';
+    if (saveBtn) saveBtn.textContent = t('theme.create');
     if (deleteBtn) deleteBtn.style.display = 'none';
     updateThemePreview();
 }
@@ -237,7 +237,7 @@ async function saveThemeEditor() {
 
     const accent = normalizeHex(accentInput.value, '#ff0000');
     const dark = normalizeHex(darkInput.value, '#050000');
-    const rawName = (nameInput.value || '').trim() || 'My Theme';
+    const rawName = (nameInput.value || '').trim() || t('theme.my');
     let target = editingThemeId ? customThemes.find(item => item.id === editingThemeId) : null;
 
     if (target) {
@@ -264,7 +264,7 @@ async function deleteEditingTheme() {
     if (!editingThemeId) return;
     const theme = customThemes.find(item => item.id === editingThemeId);
     if (!theme) return;
-    if (!confirm('Delete theme "' + theme.name + '"?')) return;
+    if (!confirm(t('theme.delete_confirm', { name: theme.name }))) return;
 
     customThemes = customThemes.filter(item => item.id !== editingThemeId);
     editingThemeId = null;
@@ -321,5 +321,9 @@ window.InfernoTheme = {
     cancelPreview: () => cancelThemePreview(),
     getActiveId: () => activeThemeId
 };
+
+window.addEventListener('language-changed', () => {
+    if (findTheme(activeThemeId)) refreshThemeSettings();
+});
 
 window.addEventListener('pywebviewready', () => { initThemes(); });

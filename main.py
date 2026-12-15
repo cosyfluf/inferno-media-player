@@ -746,7 +746,8 @@ class Api:
                 "devtools": True,
                 "ambient_glow": False,
                 "theme_id": "inferno",
-                "custom_themes": []
+                "custom_themes": [],
+                "language": "en"
             }
             self.save_config_dict(default)
             return default
@@ -765,10 +766,14 @@ class Api:
                 if "custom_themes" not in cfg:
                     cfg["custom_themes"] = []
                     self.save_config_dict(cfg)
+                if "language" not in cfg:
+                    cfg["language"] = "en"
+                    self.save_config_dict(cfg)
                 return cfg
         except:
             return {"default_path": str(Path.home() / "Music"), "devtools": True,
-                    "ambient_glow": False, "theme_id": "inferno", "custom_themes": []}
+                    "ambient_glow": False, "theme_id": "inferno", "custom_themes": [],
+                    "language": "en"}
 
     def save_config_dict(self, config_dict):
         with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
@@ -790,6 +795,12 @@ class Api:
         self._config["ambient_glow"] = enabled
         self.save_config_dict(self._config)
         return enabled
+
+    def set_language(self, lang):
+        lang = "de" if str(lang or "").lower() == "de" else "en"
+        self._config["language"] = lang
+        self.save_config_dict(self._config)
+        return lang
 
     @staticmethod
     def _clean_theme_color(value, fallback):

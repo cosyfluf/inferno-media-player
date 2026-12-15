@@ -4,6 +4,7 @@ let homeLibraryRoot = '';
 let browseTracks = [];
 let browseTitle = '';
 let browseKind = '';
+let browseTitleKey = '';
 
 function homeNormPath(p) { return String(p || '').replace(/\\/g, '/'); }
 
@@ -161,16 +162,15 @@ function renderHome() {
     const stations = (typeof radioList !== 'undefined' && radioList) ? radioList : [];
 
     const sub = document.getElementById('home-sub');
-    if (sub) sub.textContent = playlist.length + ' songs | ' + artists.length +
-        ' artists | ' + albums.length + ' albums';
+    if (sub) sub.textContent = t('home.sub', { songs: playlist.length, artists: artists.length, albums: albums.length });
 
     let blocks = 0;
 
     const mixes = (typeof buildSuggestedPlaylists === 'function') ? buildSuggestedPlaylists() : [];
     if (mixes.length > 0) {
-        const block = makeBlock('FOR YOU', mixes.length + ' mixes', 'card-row');
+        const block = makeBlock(t('block.for_you'), t('meta.mixes', { n: mixes.length }), 'card-row');
         mixes.forEach(mix => {
-            block.box.appendChild(homeTile(mix.cover, mix.title, mix.tracks.length + ' songs',
+            block.box.appendChild(homeTile(mix.cover, mix.title, t('home.songs_count', { n: mix.tracks.length }),
                 () => openBrowse(mix.title, mix.tracks, 'Playlist')));
         });
         box.appendChild(block.section);
@@ -178,9 +178,9 @@ function renderHome() {
     }
 
     if (genres.length > 0) {
-        const block = makeBlock('FOLDERS', genres.length + ' folders', 'card-row');
+        const block = makeBlock(t('block.folders'), t('meta.folders', { n: genres.length }), 'card-row');
         genres.slice(0, HOME_TILE_LIMIT).forEach(g => {
-            block.box.appendChild(homeTile(g.cover, g.name, g.count + ' songs',
+            block.box.appendChild(homeTile(g.cover, g.name, t('home.songs_count', { n: g.count }),
                 () => openBrowse(g.name, g.tracks, 'Folder')));
         });
         box.appendChild(block.section);
@@ -188,9 +188,9 @@ function renderHome() {
     }
 
     if (artists.length > 0) {
-        const block = makeBlock('ARTISTS', artists.length + ' artists', 'card-row');
+        const block = makeBlock(t('block.artists'), t('meta.artists', { n: artists.length }), 'card-row');
         artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
-            block.box.appendChild(homeTile(a.cover, a.name, a.tracks.length + ' songs',
+            block.box.appendChild(homeTile(a.cover, a.name, t('home.songs_count', { n: a.tracks.length }),
                 () => openBrowse(a.name, a.tracks, 'Artist')));
         });
         box.appendChild(block.section);
@@ -198,10 +198,10 @@ function renderHome() {
     }
 
     if (albums.length > 0) {
-        const block = makeBlock('ALBUMS', albums.length + ' albums', 'card-row');
+        const block = makeBlock(t('block.albums'), t('meta.albums', { n: albums.length }), 'card-row');
         albums.slice(0, HOME_TILE_LIMIT).forEach(a => {
             block.box.appendChild(homeTile(a.cover, a.name,
-                (a.artist || 'Various') + ' | ' + a.tracks.length + ' songs',
+                (a.artist || t('browse.various')) + ' | ' + t('home.songs_count', { n: a.tracks.length }),
                 () => openAlbumEntry(a)));
         });
         box.appendChild(block.section);
@@ -209,9 +209,9 @@ function renderHome() {
     }
 
     if (favs.length > 0) {
-        const block = makeBlock('PLAYLISTS', favs.length + ' playlists', 'card-row');
+        const block = makeBlock(t('block.playlists'), t('meta.playlists', { n: favs.length }), 'card-row');
         favs.forEach(fav => {
-            block.box.appendChild(homeTile(fav.image, fav.name, fav.tracks.length + ' songs',
+            block.box.appendChild(homeTile(fav.image, fav.name, t('home.songs_count', { n: fav.tracks.length }),
                 () => openFavouriteInHome(fav.id)));
         });
         box.appendChild(block.section);
@@ -219,9 +219,9 @@ function renderHome() {
     }
 
     if (stations.length > 0) {
-        const block = makeBlock('WEB RADIO', stations.length + ' stations', 'card-row');
+        const block = makeBlock(t('block.radio'), t('meta.stations', { n: stations.length }), 'card-row');
         stations.forEach(r => {
-            block.box.appendChild(homeTile(r.image || 'alt.png', r.name, r.genre || 'Internet Radio', () => {
+            block.box.appendChild(homeTile(r.image || 'alt.png', r.name, r.genre || t('radio.internet'), () => {
                 homeActiveTracks = [];
                 playRadio(r.url, r.name);
                 closeHome();
@@ -231,7 +231,7 @@ function renderHome() {
         blocks++;
     }
 
-    if (blocks === 0) homeEmpty(box, 'No music yet. Choose a folder in the menu.');
+    if (blocks === 0) homeEmpty(box, t('home.empty'));
 }
 
 async function openFavouriteInHome(id) {
@@ -254,17 +254,24 @@ async function openFavouriteInHome(id) {
 
 // --- BROWSE LIST ---
 
-function openBrowse(title, tracks, kind) {
+function homeKindText(kind) {
+    const key = 'kind.' + String(kind || 'List').toLowerCase();
+    const text = t(key);
+    return text === key ? String(kind || '') : text;
+}
+
+function openBrowse(title, tracks, kind, titleKey) {
     browseTracks = tracks || [];
     browseTitle = title || '';
     browseKind = kind || 'List';
+    browseTitleKey = titleKey || '';
     homeActiveTracks = browseTracks.slice();
     if (kind === 'Album' && typeof setSidebarAlbumScope === 'function') {
         setSidebarAlbumScope(browseTracks, browseTitle, true, 'Album');
     }
 
-    document.getElementById('browse-title').textContent = title;
-    document.getElementById('browse-sub').textContent = browseTracks.length + ' songs' + (kind ? ' | ' + kind : '');
+    document.getElementById('browse-title').textContent = browseTitle;
+    document.getElementById('browse-sub').textContent = t('home.songs_count', { n: browseTracks.length }) + (kind ? ' | ' + homeKindText(kind) : '');
     renderBrowseList();
 
     document.getElementById('home-view').classList.remove('open');
@@ -275,7 +282,7 @@ function renderBrowseList() {
     const box = document.getElementById('browse-list');
     box.innerHTML = '';
     if (browseTracks.length === 0) {
-        homeEmpty(box, 'This list is empty.');
+        homeEmpty(box, t('browse.empty'));
         return;
     }
     browseTracks.forEach((track, i) => box.appendChild(browseRow(track, i)));
@@ -303,11 +310,11 @@ function makeRow(track, label, onClick) {
 
     const name = document.createElement('div');
     name.className = 'browse-name';
-    name.textContent = track.name || track.filename || 'Unknown';
+    name.textContent = track.name || track.filename || t('browse.unknown');
 
     const artist = document.createElement('div');
     artist.className = 'browse-sub';
-    artist.textContent = track.artist || 'Unknown Artist';
+    artist.textContent = track.artist || t('browse.unknown_artist');
 
     text.appendChild(name);
     text.appendChild(artist);
@@ -349,7 +356,7 @@ function playAllBrowse() {
 }
 
 function openAllSongs() {
-    openBrowse('All songs', playlist, 'Library');
+    openBrowse(t('browse.all_songs'), playlist, 'Library', 'browse.all_songs');
 }
 
 // --- VIEW SWITCHING ---
@@ -413,9 +420,9 @@ function renderHomeResults(query) {
         if (searchSongs.length > 0) {
             const shown = searchSongs.slice(0, 100);
             const meta = searchSongs.length > shown.length
-                ? 'first ' + shown.length + ' of ' + searchSongs.length
-                : searchSongs.length + ' songs';
-            const block = makeBlock('SONGS', meta, 'home-rows');
+                ? t('browse.first', { shown: shown.length, total: searchSongs.length })
+                : t('home.songs_count', { n: searchSongs.length });
+            const block = makeBlock(t('block.songs'), meta, 'home-rows');
             shown.forEach((t, i) => block.box.appendChild(makeRow(t, i + 1, () => playSearchSong(i))));
             results.appendChild(block.section);
             blocks++;
@@ -427,7 +434,7 @@ function renderHomeResults(query) {
         if (artists.length > 0) {
             const block = makeBlock('ARTISTS', artists.length + ' artists', 'card-grid');
             artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
-                block.box.appendChild(homeTile(a.cover, a.name, a.tracks.length + ' songs',
+                block.box.appendChild(homeTile(a.cover, a.name, t('home.songs_count', { n: a.tracks.length }),
                     () => openBrowse(a.name, a.tracks, 'Artist')));
             });
             results.appendChild(block.section);
@@ -441,7 +448,7 @@ function renderHomeResults(query) {
             const block = makeBlock('ALBUMS', albums.length + ' albums', 'card-grid');
             albums.slice(0, HOME_TILE_LIMIT).forEach(a => {
                 block.box.appendChild(homeTile(a.cover, a.name,
-                    (a.artist || 'Various') + ' | ' + a.tracks.length + ' songs',
+                    (a.artist || t('browse.various')) + ' | ' + t('home.songs_count', { n: a.tracks.length }),
                     () => openAlbumEntry(a)));
             });
             results.appendChild(block.section);
@@ -450,7 +457,7 @@ function renderHomeResults(query) {
     }
 
     if (blocks === 0) {
-        homeEmpty(results, q ? 'No result for "' + (query || '').trim() + '".' : 'Nothing here yet.');
+        homeEmpty(results, q ? t('browse.no_result', { query: (query || '').trim() }) : t('browse.nothing'));
     }
 }
 
@@ -498,6 +505,18 @@ function closeBrowse() {
     document.getElementById('browse-view').classList.remove('open');
     if (!document.getElementById('home-view').classList.contains('open')) openHome();
 }
+
+window.addEventListener('language-changed', () => {
+    renderHome();
+    const browse = document.getElementById('browse-view');
+    if (browse && browse.classList.contains('open')) {
+        if (browseTitleKey) browseTitle = t(browseTitleKey);
+        document.getElementById('browse-title').textContent = browseTitle;
+        document.getElementById('browse-sub').textContent = t('home.songs_count', { n: browseTracks.length }) +
+            (browseKind ? ' | ' + homeKindText(browseKind) : '');
+    }
+    setTagScope(tagScope.mode, tagScope.paths);
+});
 
 window.addEventListener('pywebviewready', async () => {
     const cfg = await callApi('get_config');
@@ -576,22 +595,22 @@ function setTagScope(mode, paths) {
     });
     const info = document.getElementById('tags-scope-info');
     if (mode === 'all') {
-        info.textContent = 'Whole music folder';
+        info.textContent = t('tags.whole');
     } else {
-        const what = mode === 'files' ? ' files' : ' folders';
-        info.textContent = tagScope.paths.length + what + ' selected';
+        const key = mode === 'files' ? 'tags.selected_files' : 'tags.selected_folders';
+        info.textContent = t(key, { n: tagScope.paths.length });
     }
 }
 
 async function pickTagFiles(mode) {
     const info = document.getElementById('tags-scope-info');
-    info.textContent = 'Opening the selection window...';
+    info.textContent = t('tags.opening');
 
     const result = await callApi('pick_tag_files', mode === 'files' ? 'files' : 'folders');
 
     if (!result || !result.paths || result.paths.length === 0) {
         setTagScope(tagScope.mode, tagScope.paths);
-        if (result && result.error) info.textContent = 'Window failed: ' + result.error;
+        if (result && result.error) info.textContent = t('tags.window_failed', { error: result.error });
         return;
     }
     setTagScope(mode, result.paths);
@@ -618,8 +637,7 @@ function openTagsModal() {
     document.getElementById('tags-scan-btn').disabled = false;
     setTagsProgress(false, 0);
     setTagScope(tagScope.mode, tagScope.paths);
-    document.getElementById('tags-status').textContent =
-        'Choose All music, Single files or Folders. Then press SCAN.';
+    document.getElementById('tags-status').textContent = t('tags.open_hint');
 }
 
 function closeTagsModal() {
@@ -636,7 +654,7 @@ async function startTagScan() {
     const applyBtn = document.getElementById('tags-apply-btn');
     const scanBtn = document.getElementById('tags-scan-btn');
 
-    status.textContent = 'Searching music data...';
+    status.textContent = t('tags.searching');
     list.innerHTML = '';
     applyBtn.style.display = 'none';
     scanBtn.disabled = true;
@@ -646,13 +664,13 @@ async function startTagScan() {
     const scanPaths = scanMode === 'all' ? [] : tagScope.paths;
     const started = await callApi('start_tag_preview', scanMode, scanPaths);
     if (started && started.state === 'error') {
-        status.textContent = 'Error: ' + (started.error || 'nothing selected');
+        status.textContent = t('tags.error', { error: started.error || t('tags.nothing_selected') });
         scanBtn.disabled = false;
         setTagsProgress(false, 0);
         return;
     }
     if (started && started.state === 'running') {
-        status.textContent = 'A search is already running...';
+        status.textContent = t('tags.running');
     }
     if (tagPollTimer) clearInterval(tagPollTimer);
     tagPollTimer = setInterval(async () => {
@@ -664,11 +682,11 @@ async function startTagScan() {
             if (data.phase === 'songs') {
                 const total = data.song_total || 0;
                 pct = total > 0 ? ((data.song_done || 0) / total) * 100 : 0;
-                status.textContent = 'Searching music data... ' + (data.song_done || 0) + ' / ' + (data.song_total || 0) + ' songs';
+                status.textContent = t('tags.searching_songs', { done: data.song_done || 0, total: data.song_total || 0 });
             } else {
                 const total = data.total || 0;
                 pct = total > 0 ? ((data.done || 0) / total) * 100 : 0;
-                status.textContent = 'Searching music data... ' + data.done + ' / ' + data.total + ' folders';
+                status.textContent = t('tags.searching_folders', { done: data.done, total: data.total });
             }
             setTagsProgress(true, pct);
             return;
@@ -679,7 +697,7 @@ async function startTagScan() {
         scanBtn.disabled = false;
 
         if (data.state === 'error') {
-            status.textContent = 'Error: ' + (data.error || 'unknown');
+            status.textContent = t('tags.error', { error: data.error || t('browse.unknown') });
             setTagsProgress(false, 0);
             return;
         }
@@ -697,13 +715,13 @@ function renderTagSummary(summary, checked) {
     const found = summary.filter(item => item.found);
 
     if (summary.length === 0) {
-        status.textContent = 'All music data is complete. Nothing to add.';
+        status.textContent = t('tags.nothing');
         applyBtn.style.display = 'none';
         return;
     }
 
     const totalChecked = checked || summary.length;
-    status.textContent = found.length + ' of ' + totalChecked + ' items found.';
+    status.textContent = t('tags.found', { n: found.length, total: totalChecked });
 
     summary.forEach(item => {
         const row = document.createElement('div');
@@ -725,17 +743,17 @@ function renderTagSummary(summary, checked) {
         } else if (item.found) {
             name.textContent = item.album + ' \u2014 ' + item.artist;
         } else {
-            name.textContent = item.folder + (item.song ? '' : (item.mixed ? ' \u2014 mixed folder' : ' \u2014 no match'));
+            name.textContent = item.folder + (item.song ? '' : (item.mixed ? ' \u2014 ' + t('tags.mixed') : ' \u2014 ' + t('tags.no_match')));
         }
 
         const sub = document.createElement('div');
         sub.className = 'tags-sub';
         if (item.found) {
             sub.textContent = item.song
-                ? (item.album || 'no album') + ' | ' + (item.year || 'no year')
-                : (item.year || 'no year') + ' | ' + item.count + ' files';
+                ? (item.album || t('tags.no_album')) + ' | ' + (item.year || t('tags.no_year'))
+                : (item.year || t('tags.no_year')) + ' | ' + t('tags.files_count', { n: item.count });
         } else {
-            sub.textContent = item.song ? 'no match' : item.count + ' files';
+            sub.textContent = item.song ? t('tags.no_match') : t('tags.files_count', { n: item.count });
         }
 
         text.appendChild(name);
@@ -752,10 +770,10 @@ async function applyTagFixes() {
     const status = document.getElementById('tags-status');
     const applyBtn = document.getElementById('tags-apply-btn');
 
-    if (!confirm('Write the found music data into the music files?')) return;
+    if (!confirm(t('tags.confirm'))) return;
 
     applyBtn.disabled = true;
-    status.textContent = 'Writing tags...';
+    status.textContent = t('tags.writing');
     setTagsProgress(false, 0);
 
     const result = await callApi('apply_tag_preview');
@@ -764,7 +782,7 @@ async function applyTagFixes() {
     applyBtn.style.display = 'none';
     document.getElementById('tags-list').innerHTML = '';
 
-    if (result) status.textContent = result.written + ' files updated, ' + result.failed + ' failed.';
+    if (result) status.textContent = t('tags.written', { written: result.written, failed: result.failed });
 
     if (typeof refreshPlaylist === 'function') refreshPlaylist();
 }

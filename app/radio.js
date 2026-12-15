@@ -35,7 +35,7 @@ function renderRadioList() {
             <div class="pl-cover-mini" style="display:none; align-items:center; justify-content:center; background:#1a0000; color:var(--red); font-size:10px; border: 1px solid #400;">📻</div>
             <div class="pl-text-container">
                 <div class="pl-title" style="font-size: 13px;">${r.name}</div>
-                <div class="pl-artist" style="font-size: 11px;">${r.genre || 'Internet Radio'}</div>
+                <div class="pl-artist" style="font-size: 11px;">${r.genre || t('radio.internet')}</div>
             </div>
         </div>`;
     }).join('');
@@ -58,29 +58,29 @@ function showRadioContext(event, index) {
     menu.style.top = event.clientY + "px";
 
     const items = [
-        { label: "✏ Edit Name", fn: async () => {
-            const n = prompt("Station name:", station.name);
+        { label: t('radio.edit_name'), fn: async () => {
+            const n = prompt(t('radio.station_name'), station.name);
             if (n && n.trim()) { station.name = n.trim(); await save(); renderRadioList(); }
         }},
-        { label: "🔗 Edit URL", fn: async () => {
-            const u = prompt("Stream URL:", station.url);
+        { label: t('radio.edit_url'), fn: async () => {
+            const u = prompt(t('radio.stream_url'), station.url);
             if (u && u.trim()) { station.url = u.trim(); await save(); renderRadioList(); }
         }},
-        { label: "🎵 Edit Genre", fn: async () => {
-            const g = prompt("Genre:", station.genre || "");
-            if (g !== null) { station.genre = g.trim() || "Internet Radio"; await save(); renderRadioList(); }
+        { label: t('radio.edit_genre'), fn: async () => {
+            const g = prompt(t('radio.genre_prompt'), station.genre || "");
+            if (g !== null) { station.genre = g.trim() || t('radio.internet'); await save(); renderRadioList(); }
         }},
-        { label: station.image ? "🖼 Change Image" : "🖼 Set Image", fn: () => showImageMenu(event, index) },
+        { label: station.image ? t('radio.change_image') : t('radio.set_image'), fn: () => showImageMenu(event, index) },
     ];
 
     if (station.image) {
-        items.push({ label: "❌ Remove Image", fn: async () => {
+        items.push({ label: t('radio.remove_image'), fn: async () => {
             station.image = ""; await save(); renderRadioList();
         }});
     }
 
-    items.push({ label: "🗑 Delete Station", style: "color:#ff4444", fn: async () => {
-        if (confirm(`Delete "${station.name}"?`)) {
+    items.push({ label: t('radio.delete_station'), style: "color:#ff4444", fn: async () => {
+        if (confirm(t('radio.delete_confirm', { name: station.name }))) {
             radioList.splice(index, 1); await save(); renderRadioList();
         }
     }});
@@ -112,11 +112,11 @@ function showImageMenu(event, index) {
     menu.style.top = event.clientY + "px";
 
     const items = [
-        { label: "🌐 From URL", fn: async () => {
-            const url = prompt("Image URL:", station.image || "");
+        { label: t('radio.from_url'), fn: async () => {
+            const url = prompt(t('radio.image_url'), station.image || "");
             if (url && url.trim()) { station.image = url.trim(); await save(); renderRadioList(); }
         }},
-        { label: "📁 Local File", fn: async () => {
+        { label: t('radio.local_file'), fn: async () => {
             const b64 = await callApi('select_image_file');
             if (b64) { station.image = b64; await save(); renderRadioList(); }
         }},
@@ -145,9 +145,9 @@ async function playRadio(url, stationName) {
     isRadioMode = true;
     if (radioMetadataInterval) clearInterval(radioMetadataInterval);
 
-    document.getElementById('title').innerText = "Connecting...";
+    document.getElementById('title').innerText = t('radio.connecting');
     document.getElementById('details').innerText = stationName;
-    document.getElementById('t-dur').innerText = "LIVE";
+    document.getElementById('t-dur').innerText = t('time.live');
     document.getElementById('progress-fill').style.width = "100%";
 
     audio.pause();
@@ -163,7 +163,7 @@ async function playRadio(url, stationName) {
         await audio.play();
         setupVisualizer(audio);
 
-        const initialMeta = { title: "Connecting...", artist: stationName, isRadio: true, path: url };
+        const initialMeta = { title: t('radio.connecting'), artist: stationName, isRadio: true, path: url };
         if (window.InfernoPluginAPI) {
             window.InfernoPluginAPI.setCurrentMetadata(initialMeta);
             window.InfernoPluginAPI.trigger('onPlay', initialMeta);
@@ -172,7 +172,7 @@ async function playRadio(url, stationName) {
         updateRadioInfo(url, stationName);
         radioMetadataInterval = setInterval(() => updateRadioInfo(url, stationName), 15000);
     } catch (e) {
-        document.getElementById('title').innerText = "Stream Offline";
+        document.getElementById('title').innerText = t('radio.offline');
     }
 }
 
@@ -181,7 +181,7 @@ async function updateRadioInfo(url, stationName) {
     try {
         const data = await callApi('get_radio_metadata', url);
         if (data) {
-            const currentSong = data.title || "Live Stream";
+            const currentSong = data.title || t('radio.live_stream');
             const currentStation = data.station || stationName;
             document.getElementById('title').innerText = currentSong;
             document.getElementById('details').innerText = currentStation;
@@ -199,10 +199,14 @@ async function updateRadioInfo(url, stationName) {
 }
 
 function addCustomRadio() {
-    const name = prompt("Station Name:");
-    const url = prompt("Stream URL:");
+    const name = prompt(t('radio.station_name'));
+    const url = prompt(t('radio.stream_url'));
     if (name && url) {
-        radioList.push({ name, url, genre: "Manual Entry", image: "" });
+        radioList.push({ name, url, genre: t('radio.manual_genre'), image: "" });
         save().then(() => renderRadioList());
     }
 }
+
+window.addEventListener('language-changed', () => {
+    if (typeof radioList !== 'undefined' && Array.isArray(radioList)) renderRadioList();
+});

@@ -24,13 +24,13 @@
     <div id="sidebar">
         <!-- 1. Search Box  -->
         <div class="search-box">
-            <input type="text" id="search-input" placeholder="Search tracks..." autocomplete="off">
+            <input type="text" id="search-input" placeholder="Search tracks..." data-i18n-placeholder="search.tracks" autocomplete="off">
         </div>
 
         <!-- 3. Controls -->
         <div class="menu-controls">
             <div class="volume-box">
-                <span class="vol-tag">MASTER</span>
+                <span class="vol-tag" data-i18n="eq.master">MASTER</span>
                 <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="1">
                 <svg class="eq-btn" id="eq-toggle" viewBox="0 0 24 24" title="Equalizer" onclick="toggleEqPanel()">
                     <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
@@ -48,20 +48,20 @@
                     <span>BOT</span>
                     <input type="range" id="bot-vol-slider" min="0" max="2" step="0.05" value="1">
                 </div>
-                <p class="eq-note">Master and EQ change the player only. BOT sets the Discord bot level.</p>
+                <p class="eq-note" data-i18n="eq.note">Master and EQ change the player only. BOT sets the Discord bot level.</p>
             </div>
         </div>
         <!--webradio-->
         <div id="radio-section">
             <div class="sidebar-header" onclick="toggleRadioList()">
-                📻 WEB RADIO
+                <span data-i18n="radio.heading">📻 WEB RADIO</span>
                 <span id="radio-toggle-icon" style="transition: transform 0.3s; font-size: 10px;">▼</span>
             </div>
             <div id="radio-container" style="overflow: hidden; transition: max-height 0.3s ease-out;">
                 <div id="radio-list">
                     <!-- Radio stations will appear here -->
                 </div>
-                <div class="menu-item" onclick="addCustomRadio()" style="font-size: 12px; color: #888;">➕ Add Station</div>
+                <div class="menu-item" onclick="addCustomRadio()" style="font-size: 12px; color: #888;"><span data-i18n="radio.add">➕ Add Station</span></div>
             </div>
         </div>
     
@@ -88,12 +88,12 @@
         </div>
 
         <div id="sidebar-scope-head" class="sidebar-scope-head" style="display: none;">
-            <span class="sidebar-scope-back" title="Back to library" onclick="backToLocalFiles()">&#8592;</span>
+            <span class="sidebar-scope-back" title="Back to library" data-i18n-title="sidebar.back_library" onclick="backToLocalFiles()">&#8592;</span>
             <span id="sidebar-album-label" class="sidebar-album-label"></span>
         </div>
         <div id="playlist-loader" class="loader-container" style="display: none;">
             <div class="loader"></div>
-            <p style="color: #666; font-size: 0.8em; margin-top: 10px;">Scanning Media...</p>
+            <p style="color: #666; font-size: 0.8em; margin-top: 10px;" data-i18n="loader.scanning">Scanning Media...</p>
         </div>
         <div id="playlist"></div>
     </div>
@@ -162,29 +162,29 @@
         <div id="home-view" class="app-view">
             <div class="view-head">
                 <div>
-                    <h1 class="view-title">HOME</h1>
-                    <p class="view-sub" id="home-sub">Loading library...</p>
+                    <h1 class="view-title" data-i18n="home.title">HOME</h1>
+                    <p class="view-sub" id="home-sub" data-i18n="home.loading">Loading library...</p>
                 </div>
                 <div class="view-actions">
-                    <button class="app-btn" onclick="closeHome(); openDownloader()">Download</button>
-                    <button class="app-btn" onclick="openTagsModal()">Music data</button>
-                    <button class="app-btn" onclick="openAllSongs()">All songs</button>
-                    <button class="app-btn" onclick="randomSong(); closeHome()">Shuffle</button>
-                    <button class="app-btn ghost" onclick="closeHome()">&#9654; Player</button>
+                    <button class="app-btn" onclick="closeHome(); openDownloader()" data-i18n="home.download">Download</button>
+                    <button class="app-btn" onclick="openTagsModal()" data-i18n="home.music_data">Music data</button>
+                    <button class="app-btn" onclick="openAllSongs()" data-i18n="home.all_songs">All songs</button>
+                    <button class="app-btn" onclick="randomSong(); closeHome()" data-i18n="home.shuffle">Shuffle</button>
+                    <button class="app-btn ghost" onclick="closeHome()" data-i18n="home.player">&#9654; Player</button>
                 </div>
             </div>
             <div class="home-search-wrap">
                 <input type="search" id="home-search-input" autocomplete="off"
-                    placeholder="Search songs, artists and albums...">
+                    placeholder="Search songs, artists and albums..." data-i18n-placeholder="home.search_placeholder">
                 <div class="home-filters">
-                    <span class="home-filter-label">SEARCH IN</span>
-                    <button class="home-filter" data-filter="songs" onclick="toggleHomeFilter('songs')">Songs</button>
-                    <button class="home-filter" data-filter="artists" onclick="toggleHomeFilter('artists')">Artists</button>
-                    <button class="home-filter" data-filter="albums" onclick="toggleHomeFilter('albums')">Albums</button>
+                    <span class="home-filter-label" data-i18n="home.search_in">SEARCH IN</span>
+                    <button class="home-filter" data-filter="songs" onclick="toggleHomeFilter('songs')" data-i18n="home.filter.songs">Songs</button>
+                    <button class="home-filter" data-filter="artists" onclick="toggleHomeFilter('artists')" data-i18n="home.filter.artists">Artists</button>
+                    <button class="home-filter" data-filter="albums" onclick="toggleHomeFilter('albums')" data-i18n="home.filter.albums">Albums</button>
                     <div class="home-filter-tools">
-                        <button class="app-btn ghost small" onclick="openAlbumModal()">+ Album</button>
-                        <button class="app-btn ghost small" onclick="openFavModal()">+ Playlist</button>
-                        <button class="app-btn ghost small" onclick="addCustomRadio()">+ Station</button>
+                        <button class="app-btn ghost small" onclick="openAlbumModal()" data-i18n="home.add_album">+ Album</button>
+                        <button class="app-btn ghost small" onclick="openFavModal()" data-i18n="home.add_playlist">+ Playlist</button>
+                        <button class="app-btn ghost small" onclick="addCustomRadio()" data-i18n="home.add_station">+ Station</button>
                     </div>
                 </div>
             </div>
@@ -197,13 +197,13 @@
         <!-- ================= BROWSE VIEW ================= -->
         <div id="browse-view" class="app-view">
             <div class="view-head">
-                <button class="app-btn ghost" onclick="closeBrowse()">&#8592; Back</button>
+                <button class="app-btn ghost" onclick="closeBrowse()" data-i18n="browse.back">&#8592; Back</button>
                 <div>
                     <h1 class="view-title" id="browse-title">Songs</h1>
                     <p class="view-sub" id="browse-sub"></p>
                 </div>
                 <div class="view-actions">
-                    <button class="app-btn" onclick="playAllBrowse()">&#9654; Play all</button>
+                    <button class="app-btn" onclick="playAllBrowse()" data-i18n="browse.play_all">&#9654; Play all</button>
                 </div>
             </div>
             <div id="browse-list" class="browse-list"></div>
@@ -214,9 +214,9 @@
             <div id="mini-progress" onclick="miniSeek(event)">
                 <div id="mini-fill"></div>
             </div>
-            <img id="mini-cover" src="alt.png" title="Open player" onclick="showPlayerView()">
+            <img id="mini-cover" src="alt.png" title="Open player" data-i18n-title="mini.open_player" onclick="showPlayerView()">
             <div class="mini-text" onclick="showPlayerView()">
-                <div id="mini-title">Nothing playing</div>
+                <div id="mini-title" data-i18n="mini.nothing">Nothing playing</div>
                 <div id="mini-artist"></div>
             </div>
             <div class="mini-time" id="mini-time"></div>
@@ -224,7 +224,7 @@
                 <svg class="mini-vol-icon" viewBox="0 0 24 24">
                     <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1-3.29-2.5-4.03v8.05c1.5-.73 2.5-2.25 2.5-4.02z"/>
                 </svg>
-                <input type="range" id="mini-volume" min="0" max="1" step="0.01" value="1" title="Master volume">
+                <input type="range" id="mini-volume" min="0" max="1" step="0.01" value="1" title="Master volume" data-i18n-title="volume.master">
             </div>
             <div class="mini-actions">
                 <svg class="mini-btn" viewBox="0 0 24 24" title="Previous" onclick="playPrev()">
@@ -253,12 +253,12 @@
     <div id="fav-modal" class="modal">
         <div class="modal-content" style="max-width: 400px;">
             <span class="close" onclick="closeFavModal()">&times;</span>
-            <h2 style="color: var(--red);">NEW FAVOURITE</h2>
-            <input type="text" id="fav-name-input" placeholder="Playlist Name..." style="width: 100%; padding: 10px; margin-bottom: 15px; background: #111; border: 1px solid #444; color: white;">
+            <h2 style="color: var(--red);" data-i18n="fav.new">NEW FAVOURITE</h2>
+            <input type="text" id="fav-name-input" placeholder="Playlist Name..." data-i18n-placeholder="fav.name_placeholder" style="width: 100%; padding: 10px; margin-bottom: 15px; background: #111; border: 1px solid #444; color: white;">
             <div id="fav-image-preview" onclick="selectFavImage()" style="width: 100%; height: 150px; border: 2px dashed #444; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-bottom: 15px; background-size: cover; background-position: center;">
                 Click to add Cover
             </div>
-            <button class="dl-confirm-btn" style="width: 100%;" onclick="createNewFavourite()">CREATE</button>
+            <button class="dl-confirm-btn" style="width: 100%;" onclick="createNewFavourite()" data-i18n="fav.create">CREATE</button>
         </div>
     </div>
 
@@ -266,16 +266,16 @@
 <div id="settings-overlay" style="display: none;">
     <nav class="settings-sidebar">
         <div class="sidebar-scroller">
-            <div class="sidebar-header-small">APP SETTINGS</div>
-            <div class="sidebar-item active" onclick="switchSettingsTab(event, 'tab-audio')">Audio & Video</div>
-            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-appearance')">Appearance</div>
-            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-library')">Library & Files</div>
+            <div class="sidebar-header-small" data-i18n="settings.app">APP SETTINGS</div>
+            <div class="sidebar-item active" onclick="switchSettingsTab(event, 'tab-audio')" data-i18n="settings.audio">Audio & Video</div>
+            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-appearance')" data-i18n="settings.appearance">Appearance</div>
+            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-library')" data-i18n="settings.library">Library & Files</div>
             
             <div class="separator"></div>
             
-            <div class="sidebar-header-small">SYSTEM</div>
-            <div class="sidebar-item" onclick="toggleSettings(false)">Back to Player</div>
-            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-system')">Developer Tools</div>
+            <div class="sidebar-header-small" data-i18n="settings.system">SYSTEM</div>
+            <div class="sidebar-item" onclick="toggleSettings(false)" data-i18n="settings.back">Back to Player</div>
+            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-system')" data-i18n="settings.devtools">Developer Tools</div>
         </div>
     </nav>
 
@@ -284,11 +284,11 @@
             
             <!-- TAB: AUDIO & VIDEO -->
             <section id="tab-audio" class="settings-tab-pane active">
-                <h2 class="section-title-large">Audio & Video</h2>
+                <h2 class="section-title-large" data-i18n="settings.audio">Audio & Video</h2>
                 <div class="setting-block">
                     <div class="setting-info">
-                        <label class="label-main">VISUALIZER ENGINE</label>
-                        <p class="desc-main">Enables real-time frequency analysis.</p>
+                        <label class="label-main" data-i18n="settings.visualizer">VISUALIZER ENGINE</label>
+                        <p class="desc-main" data-i18n="settings.visualizer_desc">Enables real-time frequency analysis.</p>
                     </div>
                     <label class="switch">
                         <input type="checkbox" id="visualizer-toggle-settings" checked onchange="toggleVisualizer(this.checked)">
@@ -296,20 +296,30 @@
                     </label>
                 </div>
                 <div class="setting-block-vertical">
-                    <label class="label-main">MASTER VOLUME</label>
+                    <label class="label-main" data-i18n="settings.master_volume">MASTER VOLUME</label>
                     <input type="range" class="discord-range" id="settings-volume" min="0" max="1" step="0.01" value="0.8" oninput="setMasterVolume(this.value)">
                 </div>
             </section>
 
             <!-- TAB: APPEARANCE -->
             <section id="tab-appearance" class="settings-tab-pane">
-                <h2 class="section-title-large">Appearance</h2>
+                <h2 class="section-title-large" data-i18n="settings.appearance">Appearance</h2>
+                <div class="setting-block">
+                    <div class="setting-info">
+                        <label class="label-main" data-i18n="settings.language">LANGUAGE</label>
+                        <p class="desc-main" data-i18n="settings.language_desc">Choose the language of the app.</p>
+                    </div>
+                    <select id="language-select" class="language-select" onchange="setAppLanguage(this.value)">
+                        <option value="en">English</option>
+                        <option value="de">Deutsch</option>
+                    </select>
+                </div>
                 <div class="setting-block-vertical">
-                    <label class="label-main">THEMES</label>
-                    <p class="desc-main">Choose a theme, change the colors or create your own theme.</p>
+                    <label class="label-main" data-i18n="settings.themes">THEMES</label>
+                    <p class="desc-main" data-i18n="settings.themes_desc">Choose a theme, change the colors or create your own theme.</p>
                     <div id="theme-list" class="theme-list"></div>
                     <div class="theme-editor">
-                        <div class="theme-editor-title">CUSTOMIZE THEME / NEW THEME</div>
+                        <div class="theme-editor-title" data-i18n="settings.theme_editor">CUSTOMIZE THEME / NEW THEME</div>
                         <div id="theme-preview" class="theme-preview">
                             <div class="theme-preview-bar"></div>
                             <div class="theme-preview-card">
@@ -323,29 +333,29 @@
                         </div>
                         <div class="theme-form-row">
                             <label class="theme-field">
-                                <span>NAME</span>
-                                <input type="text" id="theme-name-input" maxlength="28" placeholder="My Theme" autocomplete="off" oninput="onThemeEditorInput()">
+                                <span data-i18n="settings.name">NAME</span>
+                                <input type="text" id="theme-name-input" maxlength="28" placeholder="My Theme" data-i18n-placeholder="theme.my" autocomplete="off" oninput="onThemeEditorInput()">
                             </label>
                             <label class="theme-field">
-                                <span>ACCENT COLOR</span>
+                                <span data-i18n="settings.accent">ACCENT COLOR</span>
                                 <input type="color" id="theme-accent-input" value="#ff0000" oninput="onThemeEditorInput()">
                             </label>
                             <label class="theme-field">
-                                <span>BACKGROUND</span>
+                                <span data-i18n="settings.background">BACKGROUND</span>
                                 <input type="color" id="theme-dark-input" value="#050000" oninput="onThemeEditorInput()">
                             </label>
                         </div>
                         <div class="theme-actions">
-                            <button class="discord-btn" id="theme-save-btn" onclick="saveThemeEditor()">SAVE AS NEW THEME</button>
-                            <button class="discord-btn-outline" id="theme-new-btn" onclick="newThemeEditor()">NEW THEME</button>
-                            <button class="discord-btn-outline" id="theme-delete-btn" onclick="deleteEditingTheme()" style="display: none;">DELETE</button>
+                            <button class="discord-btn" id="theme-save-btn" onclick="saveThemeEditor()" data-i18n="settings.save_new_theme">SAVE AS NEW THEME</button>
+                            <button class="discord-btn-outline" id="theme-new-btn" onclick="newThemeEditor()" data-i18n="settings.new_theme">NEW THEME</button>
+                            <button class="discord-btn-outline" id="theme-delete-btn" onclick="deleteEditingTheme()" style="display: none;" data-i18n="settings.delete">DELETE</button>
                         </div>
                     </div>
                 </div>
                 <div class="setting-block">
                     <div class="setting-info">
-                        <label class="label-main">DYNAMIC THEME</label>
-                        <p class="desc-main">Sync UI colors with album art.</p>
+                        <label class="label-main" data-i18n="settings.dynamic_theme">DYNAMIC THEME</label>
+                        <p class="desc-main" data-i18n="settings.dynamic_desc">Sync UI colors with album art.</p>
                     </div>
                     <label class="switch">
                         <input type="checkbox" id="dynamic-color-toggle-settings" checked onchange="toggleDynamicColor(this.checked)">
@@ -354,8 +364,8 @@
                 </div>
                 <div class="setting-block">
                     <div class="setting-info">
-                        <label class="label-main">AMBIENT GLOW</label>
-                        <p class="desc-main">Extend dominant colors behind album art like YouTube.</p>
+                        <label class="label-main" data-i18n="settings.ambient_glow">AMBIENT GLOW</label>
+                        <p class="desc-main" data-i18n="settings.ambient_desc">Extend dominant colors behind album art like YouTube.</p>
                     </div>
                     <label class="switch">
                         <input type="checkbox" id="ambient-glow-toggle-settings" onchange="toggleAmbientGlow(this.checked)">
@@ -366,23 +376,23 @@
 
             <!-- TAB: LIBRARY -->
             <section id="tab-library" class="settings-tab-pane">
-                <h2 class="section-title-large">Library & Files</h2>
+                <h2 class="section-title-large" data-i18n="settings.library">Library & Files</h2>
                 <div class="setting-block-vertical">
-                    <label class="label-main">ROOT FOLDER</label>
+                    <label class="label-main" data-i18n="settings.root_folder">ROOT FOLDER</label>
                     <div class="button-row" style="display: flex; gap: 10px; margin-top: 10px;">
-                        <button class="discord-btn" onclick="changeFolder()" style="padding: 10px 20px; background: #5865F2; color: white; border: none; border-radius: 3px; cursor: pointer;">Change Folder</button>
-                        <button class="discord-btn-outline" onclick="manualFile()" style="padding: 10px 20px; background: transparent; color: white; border: 1px solid #4f545c; border-radius: 3px; cursor: pointer;">Open File</button>
+                        <button class="discord-btn" onclick="changeFolder()" style="padding: 10px 20px; background: #5865F2; color: white; border: none; border-radius: 3px; cursor: pointer;" data-i18n="settings.change_folder">Change Folder</button>
+                        <button class="discord-btn-outline" onclick="manualFile()" style="padding: 10px 20px; background: transparent; color: white; border: 1px solid #4f545c; border-radius: 3px; cursor: pointer;" data-i18n="settings.open_file">Open File</button>
                     </div>
                 </div>
             </section>
 
             <!-- TAB: SYSTEM -->
             <section id="tab-system" class="settings-tab-pane">
-                <h2 class="section-title-large">Developer Tools</h2>
+                <h2 class="section-title-large" data-i18n="settings.devtools">Developer Tools</h2>
                 <div class="setting-block">
                     <div class="setting-info">
-                        <label class="label-main">DEV TOOLS (F12)</label>
-                        <p class="desc-main">Enable right-click inspector and debug console.</p>
+                        <label class="label-main" data-i18n="settings.dev_tools">DEV TOOLS (F12)</label>
+                        <p class="desc-main" data-i18n="settings.dev_tools_desc">Enable right-click inspector and debug console.</p>
                     </div>
                     <label class="switch">
                         <input type="checkbox" id="devtools-toggle" onchange="toggleDevTools(this.checked)">
@@ -406,13 +416,13 @@
     <div id="tags-modal" class="modal">
         <div class="modal-content" style="max-width: 620px;">
             <span class="close" onclick="closeTagsModal()">&times;</span>
-            <h2 style="color: var(--red);">MUSIC DATA</h2>
-            <p class="tags-hint">Fills missing covers, albums, artists, years and titles. Album folders and single songs.</p>
+            <h2 style="color: var(--red);" data-i18n="tags.title">MUSIC DATA</h2>
+            <p class="tags-hint" data-i18n="tags.hint">Fills missing covers, albums, artists, years and titles. Album folders and single songs.</p>
             <div class="tags-scope">
-                <button class="tags-scope-btn active" id="tags-scope-all" onclick="setTagScope('all')">All music</button>
-                <button class="tags-scope-btn" id="tags-scope-files" onclick="pickTagFiles('files')">Single files</button>
-                <button class="tags-scope-btn" id="tags-scope-folders" onclick="pickTagFiles('folders')">Folders</button>
-                <span id="tags-scope-info" class="tags-scope-info">Whole music folder</span>
+                <button class="tags-scope-btn active" id="tags-scope-all" onclick="setTagScope('all')" data-i18n="tags.all">All music</button>
+                <button class="tags-scope-btn" id="tags-scope-files" onclick="pickTagFiles('files')" data-i18n="tags.files">Single files</button>
+                <button class="tags-scope-btn" id="tags-scope-folders" onclick="pickTagFiles('folders')" data-i18n="tags.folders">Folders</button>
+                <span id="tags-scope-info" class="tags-scope-info" data-i18n="tags.whole">Whole music folder</span>
             </div>
             <div id="tags-status" class="tags-status"></div>
             <div id="tags-progress" class="tags-progress" style="display: none;">
@@ -420,8 +430,8 @@
             </div>
             <div id="tags-list" class="tags-list"></div>
             <div class="tags-actions">
-                <button class="dl-confirm-btn" id="tags-scan-btn" onclick="startTagScan()">SCAN</button>
-                <button class="dl-confirm-btn" id="tags-apply-btn" onclick="applyTagFixes()" style="display:none;">APPLY</button>
+                <button class="dl-confirm-btn" id="tags-scan-btn" onclick="startTagScan()" data-i18n="tags.scan">SCAN</button>
+                <button class="dl-confirm-btn" id="tags-apply-btn" onclick="applyTagFixes()" style="display:none;" data-i18n="tags.apply">APPLY</button>
             </div>
         </div>
     </div>
@@ -431,13 +441,13 @@
         <div class="modal-content" style="max-width: 420px;">
             <span class="close" onclick="closeAlbumModal()">&times;</span>
             <h2 id="album-modal-title" style="color: var(--red);">NEW ALBUM</h2>
-            <input type="text" id="album-name-input" placeholder="Album name..." autocomplete="off"
+            <input type="text" id="album-name-input" placeholder="Album name..." data-i18n-placeholder="album.name_placeholder" autocomplete="off"
                 style="width: 100%; padding: 10px; margin-bottom: 10px; background: #111; border: 1px solid #444; color: white;">
-            <input type="text" id="album-artist-input" placeholder="Artist (type or choose)..." autocomplete="off" list="album-artist-list"
+            <input type="text" id="album-artist-input" placeholder="Artist (type or choose)..." data-i18n-placeholder="album.artist_placeholder" autocomplete="off" list="album-artist-list"
                 style="width: 100%; padding: 10px; margin-bottom: 15px; background: #111; border: 1px solid #444; color: white;">
             <datalist id="album-artist-list"></datalist>
             <div id="album-cover-preview" class="album-cover-preview" onclick="chooseAlbumCover()">Click to add Cover</div>
-            <button class="dl-confirm-btn" style="width: 100%;" onclick="saveAlbumForm()">SAVE ALBUM</button>
+            <button class="dl-confirm-btn" style="width: 100%;" onclick="saveAlbumForm()" data-i18n="album.save">SAVE ALBUM</button>
         </div>
     </div>
 
@@ -451,9 +461,9 @@
                     <h2 id="album-detail-name" style="color: var(--red); margin: 0 0 4px;"></h2>
                     <p id="album-detail-sub" class="tags-hint" style="margin: 0;"></p>
                     <div class="album-detail-actions">
-                        <button class="app-btn" onclick="addSongToAlbum()">+ Add song</button>
-                        <button class="app-btn ghost" onclick="renameAlbum()">Edit</button>
-                        <button class="app-btn ghost" onclick="deleteAlbum()">Delete</button>
+                        <button class="app-btn" onclick="addSongToAlbum()" data-i18n="album.add_song">+ Add song</button>
+                        <button class="app-btn ghost" onclick="renameAlbum()" data-i18n="album.rename">Edit</button>
+                        <button class="app-btn ghost" onclick="deleteAlbum()" data-i18n="album.delete">Delete</button>
                     </div>
                 </div>
             </div>
@@ -465,22 +475,22 @@
     <div id="dl-modal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeDownloader()">&times;</span>
-            <h2>INFERNO DOWNLOADER</h2>
+            <h2 data-i18n="dl.title">INFERNO DOWNLOADER</h2>
             <div id="dl-album-banner" class="dl-album-banner" style="display:none;"></div>
             <div class="dl-search-group">
-                <input type="text" id="dl-input" placeholder="Enter song name or YouTube link...">
-                <button onclick="searchYT()">Search</button>
+                <input type="text" id="dl-input" placeholder="Enter song name or YouTube link..." data-i18n-placeholder="dl.placeholder">
+                <button onclick="searchYT()" data-i18n="dl.search">Search</button>
             </div>
 
             <div id="dl-results"></div>
 
             <div id="dl-step-2" style="display:none;">
                 <p id="selected-song-name"></p>
-                <label class="container">Detailed Version (Spotify Metadata)
+                <label class="container"><span data-i18n="dl.spotify">Detailed Version (Spotify Metadata)</span>
                     <input type="checkbox" class="checkbox" id="dl-spotify">
                     <span class="checkmark"></span>
                 </label>
-                <button class="dl-confirm-btn" id="start-dl-btn">DOWNLOAD NOW</button>
+                <button class="dl-confirm-btn" id="start-dl-btn" data-i18n="dl.download_now">DOWNLOAD NOW</button>
             </div>
 
             <div id="dl-status"></div>
@@ -495,7 +505,7 @@
     <div id="library-loading" class="library-loading">
         <div class="library-loading-box">
             <div class="loader"></div>
-            <p>Loading files...</p>
+            <p data-i18n="loader.files">Loading files...</p>
         </div>
     </div>
 
@@ -594,6 +604,7 @@
         window.addEventListener('resize', startMarquee);
         startMarquee();
     </script>
+    <script src="app/i18n.js"></script>
     <script src="app/visualizer.js"></script>
     <script src="app/audiofx.js"></script>
     <script src="app/playlist.js"></script>

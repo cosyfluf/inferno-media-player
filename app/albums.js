@@ -66,7 +66,7 @@ function renderAlbumCoverPreview() {
         box.innerText = '';
     } else {
         box.style.backgroundImage = 'none';
-        box.innerText = 'Click to add Cover';
+        box.innerText = t('album.click_cover');
     }
 }
 
@@ -87,7 +87,7 @@ function openAlbumModal(albumId) {
     albumDraftCover = album ? album.cover : null;
     renderAlbumCoverPreview();
 
-    document.getElementById('album-modal-title').textContent = album ? 'EDIT ALBUM' : 'NEW ALBUM';
+    document.getElementById('album-modal-title').textContent = album ? t('album.edit') : t('album.new');
     document.getElementById('album-modal').style.display = 'block';
 }
 
@@ -99,7 +99,7 @@ async function saveAlbumForm() {
     const name = (document.getElementById('album-name-input').value || '').trim();
     const artist = (document.getElementById('album-artist-input').value || '').trim() || 'Unknown Artist';
     if (!name) {
-        alert('Please enter an album name.');
+        alert(t('album.enter_name'));
         return;
     }
 
@@ -138,7 +138,7 @@ function openAlbumDetail(albumId) {
 
     document.getElementById('album-detail-name').textContent = album.name;
     document.getElementById('album-detail-sub').textContent =
-        album.artist + ' | ' + albumTracks(album).length + ' songs';
+        t('album.sub', { artist: album.artist, n: albumTracks(album).length });
 
     const box = document.getElementById('album-detail-songs');
     box.innerHTML = '';
@@ -149,7 +149,7 @@ function openAlbumDetail(albumId) {
     if (tracks.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'browse-empty';
-        empty.textContent = 'No songs yet. Press "+ Add song" and download one.';
+        empty.textContent = t('album.empty');
         box.appendChild(empty);
     } else {
         tracks.forEach((track, i) => box.appendChild(makeRow(track, i + 1, () => playAlbumTrack(albumId, i))));
@@ -196,7 +196,7 @@ async function deleteAlbum() {
     if (!albumDetailId) return;
     const album = findUserAlbum(albumDetailId);
     if (!album) return;
-    if (!confirm('Delete the album "' + album.name + '"? The song files stay on disk.')) return;
+    if (!confirm(t('album.delete_confirm', { name: album.name }))) return;
 
     userAlbums = userAlbums.filter(a => a.id !== album.id);
     await saveUserAlbums();
@@ -209,6 +209,16 @@ async function renameAlbum() {
     closeAlbumDetail();
     openAlbumModal(albumDetailId);
 }
+
+window.addEventListener('language-changed', () => {
+    const modal = document.getElementById('album-modal');
+    if (modal && modal.style.display === 'block') {
+        document.getElementById('album-modal-title').textContent =
+            albumEditingId ? t('album.edit') : t('album.new');
+    }
+    if (!albumDraftCover) renderAlbumCoverPreview();
+    if (typeof renderHome === 'function') renderHome();
+});
 
 window.addEventListener('pywebviewready', async () => {
     await loadUserAlbums();

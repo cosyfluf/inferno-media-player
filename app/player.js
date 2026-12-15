@@ -152,9 +152,9 @@ function playMedia(meta) {
     video.style.display = "none";
 
     // Set UI Text
-    document.getElementById('title').innerText = meta.title || "Unknown Title";
+    document.getElementById('title').innerText = meta.title || t('player.unknown_title');
     if (typeof startMarquee === 'function') startMarquee();
-    document.getElementById('details').innerText = `${meta.artist || 'Inferno Artist'} | ${meta.album || 'No Album'}`;
+    document.getElementById('details').innerText = `${meta.artist || t('player.unknown_artist')} | ${meta.album || t('player.no_album')}`;
     
     // Set duration text
     document.getElementById('t-dur').innerText = meta.duration ? fmt(meta.duration) : "0:00";
@@ -275,7 +275,7 @@ function playTrackByPath(path) {
         // 1. Check if Web Radio is active
         if (typeof isRadioMode !== 'undefined' && isRadioMode) {
             document.getElementById('t-cur').innerText = fmt(m.currentTime);
-            document.getElementById('t-dur').innerText = "LIVE";
+            document.getElementById('t-dur').innerText = t('time.live');
             progressFill.style.width = "100%";
             return; // Skip normal file progress logic
         }

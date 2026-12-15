@@ -61,8 +61,7 @@ function renderDownloaderAlbum() {
         return;
     }
     box.style.display = 'block';
-    box.textContent = 'Adding to album: ' + album.name + ' | ' + album.artist +
-        '. Album name and cover are written into the song.';
+    box.textContent = t('dl.adding_to_album', { album: album.name, artist: album.artist });
 }
 
 document.addEventListener('keydown', (event) => {
@@ -80,7 +79,7 @@ async function searchYT() {
     const status = document.getElementById('dl-status');
     const resultsDiv = document.getElementById('dl-results');
     
-    status.innerText = "Searching YouTube Music...";
+    status.innerText = t('dl.searching');
     resultsDiv.innerHTML = "";
     document.getElementById('dl-step-2').style.display = 'none';
 
@@ -88,11 +87,11 @@ async function searchYT() {
     const results = await callApi('search_song', query);
     
     if(!results || results.error) {
-        status.innerText = "Error: Search failed after multiple attempts.";
+        status.innerText = t('dl.search_failed');
         return;
     }
 
-    status.innerText = "Select a version:";
+    status.innerText = t('dl.select_version');
     results.forEach(item => {
         const div = document.createElement('div');
         div.className = 'dl-result-item';
@@ -118,7 +117,7 @@ let selectedYTItem = null;
 
 function selectForDownload(item) {
     selectedYTItem = item;
-    document.getElementById('selected-song-name').innerText = "Selected: " + item.title;
+    document.getElementById('selected-song-name').innerText = t('dl.selected', { title: item.title });
     document.getElementById('dl-step-2').style.display = 'block';
     document.getElementById('start-dl-btn').onclick = startDownload;
 }
@@ -133,19 +132,19 @@ async function startDownload() {
         return;
     }
 
-    status.innerText = "Downloading and converting... please wait";
+    status.innerText = t('dl.downloading');
     document.getElementById('dl-step-2').style.display = 'none';
 
     const response = await callApi('download_track', selectedYTItem.url, useSpotify);
 
     if(response && response.status === "success") {
-        status.innerText = "🔥 " + (response.filename || "Download finished!");
+        status.innerText = "🔥 " + (response.filename || t('dl.finished'));
                 setPlaylistLoading(true);
         const newFiles = await callApi('scan_folder');
         setPlaylistLoading(false);
         if (newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
     } else {
-        status.innerText = "❌ Download failed. Please try a different song.";
+        status.innerText = t('dl.failed');
     }
 }
 
@@ -154,18 +153,18 @@ async function startAlbumDownload(item) {
     const status = document.getElementById('dl-status');
     const album = (typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
     if (!album) {
-        status.innerText = 'Album not found.';
+        status.innerText = t('dl.album_not_found');
         return;
     }
 
-    status.innerText = 'Downloading "' + item.title + '" into ' + album.name + '...';
+    status.innerText = t('dl.downloading_into', { title: item.title, album: album.name });
     document.getElementById('dl-step-2').style.display = 'none';
 
     const response = await callApi('download_album_track', item.url, item.title,
         album.artist, album.name, album.cover || '');
 
     if (!response || response.status !== 'success') {
-        status.innerText = '❌ Download failed. ' + ((response && response.message) || 'Try another song.');
+        status.innerText = t('dl.failed_msg', { msg: (response && response.message) || t('dl.try_other') });
         return;
     }
 
@@ -175,7 +174,7 @@ async function startAlbumDownload(item) {
     if (path && !already) album.tracks.push(path);
     await saveUserAlbums();
 
-    status.innerText = 'Added "' + (response.title || item.title) + '" to ' + album.name + '.';
+    status.innerText = t('dl.added', { title: response.title || item.title, album: album.name });
     if (typeof refreshPlaylist === 'function') await refreshPlaylist();
     if (typeof renderHome === 'function') renderHome();
 
