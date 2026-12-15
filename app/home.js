@@ -26,7 +26,10 @@ function homeGenres() {
         const entry = map.get(name);
         entry.count++;
         entry.tracks.push(t);
-        if (!entry.cover && t.cover) entry.cover = t.cover;
+        if (t.cover && (!entry.cover || (t.has_cover && !entry.hasCover))) {
+            entry.cover = t.cover;
+            entry.hasCover = !!t.has_cover;
+        }
     });
     return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
@@ -74,7 +77,10 @@ function homeArtists() {
         if (!map.has(name)) map.set(name, { name: name, tracks: [], cover: '' });
         const entry = map.get(name);
         entry.tracks.push(t);
-        if (!entry.cover && t.cover) entry.cover = t.cover;
+        if (t.cover && (!entry.cover || (t.has_cover && !entry.hasCover))) {
+            entry.cover = t.cover;
+            entry.hasCover = !!t.has_cover;
+        }
     });
     return Array.from(map.values())
         .sort((a, b) => b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
@@ -89,7 +95,10 @@ function homeAlbums() {
         if (!map.has(key)) map.set(key, { name: name, artist: t.artist, tracks: [], cover: '' });
         const entry = map.get(key);
         entry.tracks.push(t);
-        if (!entry.cover && t.cover) entry.cover = t.cover;
+        if (t.cover && (!entry.cover || (t.has_cover && !entry.hasCover))) {
+            entry.cover = t.cover;
+            entry.hasCover = !!t.has_cover;
+        }
     });
 
     // Selbst gebaute Alben dazu: Cover und Artist kommen vom Nutzer
@@ -241,11 +250,12 @@ async function openFavouriteInHome(id) {
 
     const tracks = [];
     for (const path of fav.tracks) {
-        const meta = await callApi('get_metadata', path, false);
+        const meta = await callApi('get_metadata', path, false, false);
         if (meta) {
             tracks.push({
                 name: meta.title, artist: meta.artist, path: path,
-                cover: meta.cover, duration: meta.duration
+                cover: (meta.cover && meta.cover !== '') ? meta.cover : (meta.cover_url || ''),
+                duration: meta.duration
             });
         }
     }

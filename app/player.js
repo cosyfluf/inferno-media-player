@@ -162,7 +162,7 @@ function playMedia(meta) {
     if(meta.type === 'audio') {
         audio.src = meta.path;
         current = audio;
-        cover.src = meta.cover ? meta.cover : 'alt.png';
+        cover.src = meta.cover ? meta.cover : (meta.cover_url ? meta.cover_url : 'alt.png');
         cover.style.display = "block";
 
     } else {

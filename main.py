@@ -366,6 +366,127 @@ def find_cover(path):
     return embedded_cover(path) or sidecar_cover(path)
 
 
+_cover_bytes_cache = {}
+_cover_bytes_lock = threading.Lock()
+_online_cover_cache = {}
+_online_cover_lock = threading.Lock()
+_online_cover_sem = threading.Semaphore(4)
+_remote_image_cache = {}
+
+
+def cached_find_cover(path):
+    """find_cover mit Cache, damit viele Bilder nicht dieselbe Datei neu lesen."""
+    try:
+        st = os.stat(path)
+        stamp = (st.st_mtime_ns, st.st_size)
+    except Exception:
+        return None
+    key = str(path)
+    with _cover_bytes_lock:
+        hit = _cover_bytes_cache.get(key)
+        if hit and hit[0] == stamp:
+            return hit[1]
+    found = find_cover(path)
+    with _cover_bytes_lock:
+        if len(_cover_bytes_cache) > 250:
+            _cover_bytes_cache.clear()
+        _cover_bytes_cache[key] = (stamp, found)
+    return found
+
+
+def quick_title_artist(path):
+    """Liest Titel und Artist schnell aus den Tags (fuer die Online-Coversuche)."""
+    base = os.path.splitext(os.path.basename(str(path)))[0]
+    title, artist = base, "Unknown Artist"
+    try:
+        if str(path).lower().endswith('.mp3'):
+            audio = MP3(str(path), ID3=ID3)
+            tags = audio.tags
+            if tags:
+                if 'TIT2' in tags: title = str(tags['TIT2'].text[0])
+                if 'TPE1' in tags: artist = str(tags['TPE1'].text[0])
+        else:
+            audio = MutagenFile(str(path))
+            tags = getattr(audio, 'tags', None) or {}
+            if tags.get('title'): title = str(tags.get('title')[0])
+            if tags.get('artist'): artist = str(tags.get('artist')[0])
+    except Exception:
+        pass
+    if not title.strip():
+        title = base
+    if not artist.strip():
+        artist = "Unknown Artist"
+    if artist == "Unknown Artist" and title == base and " - " in base:
+        left, right = base.split(" - ", 1)
+        if left.strip() and right.strip():
+            artist, title = left.strip(), right.strip()
+    return title, artist
+
+
+def online_cover_url(path):
+    """Sucht ein Cover im Internet, wenn die Datei keins eingebettet hat."""
+    title, artist = quick_title_artist(path)
+    key = (title.strip().lower(), artist.strip().lower())
+    if not key[0]:
+        return None
+    with _online_cover_lock:
+        hit = _online_cover_cache.get(key)
+        if hit:
+            url, saved_at = hit
+            if url or time.time() - saved_at < 300:
+                return url
+    with _online_cover_sem:
+        with _online_cover_lock:
+            hit = _online_cover_cache.get(key)
+            if hit:
+                url, saved_at = hit
+                if url or time.time() - saved_at < 300:
+                    return url
+        url = None
+        try:
+            url = get_itunes_cover_url(title, artist)
+            if not url:
+                query = (title + ' ' + ('' if artist.lower() == 'unknown artist' else artist)).strip()
+                results = deezer_search(query, limit=3)
+                if results:
+                    url = results[0].get('artworkUrl100') or None
+        except Exception:
+            url = None
+        with _online_cover_lock:
+            if len(_online_cover_cache) > 2000:
+                _online_cover_cache.clear()
+            _online_cover_cache[key] = (url, time.time())
+        return url
+
+
+def fetch_remote_cover(url):
+    """Laedt ein Online-Cover und haelt es im Speicher."""
+    if not url:
+        return None
+    with _cover_bytes_lock:
+        cached = _remote_image_cache.get(url)
+        if cached:
+            return cached
+    try:
+        response = requests.get(url, timeout=6, headers={'User-Agent': BROWSER_UA})
+        if response.status_code != 200:
+            return None
+        data = response.content
+        if not data or len(data) > 8 * 1024 * 1024:
+            return None
+        mime = response.headers.get('Content-Type', '')
+        if not mime.startswith('image/'):
+            mime = image_mime(data)
+        found = (data, mime)
+        with _cover_bytes_lock:
+            if len(_remote_image_cache) > 200:
+                _remote_image_cache.clear()
+            _remote_image_cache[url] = found
+        return found
+    except Exception:
+        return None
+
+
 _itunes_lock = threading.Lock()
 _itunes_last = 0.0
 _itunes_block_until = 0.0
@@ -673,9 +794,16 @@ class MediaHandler(SimpleHTTPRequestHandler):
             file_path = params.get('path', [None])[0]
             if file_path and os.path.isfile(file_path):
                 try:
-                    found = find_cover(file_path)
+                    found = cached_find_cover(file_path)
                 except Exception:
                     found = None
+                if not found:
+                    try:
+                        remote = online_cover_url(file_path)
+                        if remote:
+                            found = fetch_remote_cover(remote)
+                    except Exception:
+                        found = None
                 if found and found[0]:
                     data, mime = found
                     try:
@@ -1036,7 +1164,8 @@ class Api:
                 "artist": meta["artist"],
                 "album": meta["album"],
                 "path": file_path,
-                "cover": self.get_cover_url(file_path) if has_cover else "",
+                "cover": self.get_cover_url(file_path),
+                "has_cover": has_cover,
                 "duration": meta["duration"],
                 "filename": str(Path(file_path).name)
             }
@@ -1055,6 +1184,7 @@ class Api:
             "artist": "Unknown Artist", 
             "album": "Unknown Album", 
             "cover": "", 
+            "cover_url": self.get_cover_url(path_str),
             "duration": 0, 
             "type": "audio",
             "sp_cover": ""

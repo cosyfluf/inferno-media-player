@@ -208,7 +208,8 @@ function buildSuggestedPlaylists() {
         }
         if (picked.length === 0) return;
         picked.forEach(t => used.add(recPathKey(t.path)));
-        mixes.push({ title: title, tracks: picked, cover: picked[0].cover || 'alt.png' });
+        const coverTrack = picked.find(tr => tr.has_cover && tr.cover) || picked[0];
+        mixes.push({ title: title, tracks: picked, cover: coverTrack.cover || 'alt.png' });
     }
 
     // 1) Your Mix: bekannte Artists, Alben, Genres und gelikte Songs

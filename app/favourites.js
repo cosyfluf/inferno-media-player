@@ -206,12 +206,12 @@ async function viewFavourite(id) {
 
     const tracks = [];
     for (let path of fav.tracks) {
-        const meta = await window.pywebview.api.get_metadata(path, false);
+        const meta = await window.pywebview.api.get_metadata(path, false, false);
         tracks.push({
             name: meta.title,
             artist: meta.artist,
             path: path,
-            cover: meta.cover,
+            cover: (meta.cover && meta.cover !== '') ? meta.cover : (meta.cover_url || ''),
             duration: meta.duration,
             _favId: fav.id
         });
