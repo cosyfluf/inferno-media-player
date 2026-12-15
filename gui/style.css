@@ -382,11 +382,15 @@
             padding: 0 2px;
         }
 
+        /* LIBRARY- und LOCAL-FILES-Ueberschriften nicht anzeigen */
+        #library-header,
+        #local-files-header {
+            display: none !important;
+        }
+
         /* Bei Album/Liste in der Seitenleiste: nur die Songliste zeigen */
         #sidebar.scope-active #radio-section,
-        #sidebar.scope-active #library-header,
-        #sidebar.scope-active #favourites-list,
-        #sidebar.scope-active #local-files-header {
+        #sidebar.scope-active #favourites-list {
             display: none;
         }
 
@@ -1213,7 +1217,8 @@
     display: flex;
     gap: 14px;
     overflow-x: auto;
-    padding-bottom: 8px;
+    padding: 14px 10px 22px;
+    margin: -14px -10px -14px;
     scrollbar-width: thin;
     scrollbar-color: var(--t-800000) var(--t-0a0000);
 }
