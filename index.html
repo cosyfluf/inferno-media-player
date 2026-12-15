@@ -373,6 +373,9 @@
                 <span id="tags-scope-info" class="tags-scope-info">Whole music folder</span>
             </div>
             <div id="tags-status" class="tags-status"></div>
+            <div id="tags-progress" class="tags-progress" style="display: none;">
+                <div id="tags-progress-fill" class="tags-progress-fill" style="width: 0%;"></div>
+            </div>
             <div id="tags-list" class="tags-list"></div>
             <div class="tags-actions">
                 <button class="dl-confirm-btn" id="tags-scan-btn" onclick="startTagScan()">SCAN</button>
@@ -445,6 +448,14 @@
 
 
     <audio id="audio" crossorigin="auto"></audio>
+
+    <!-- Loading overlay while the music files are scanned -->
+    <div id="library-loading" class="library-loading">
+        <div class="library-loading-box">
+            <div class="loader"></div>
+            <p>Loading files...</p>
+        </div>
+    </div>
 
     <script>
         async function callApi(method, ...args) {

@@ -4,13 +4,16 @@ let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und
 
 function setPlaylistLoading(isLoading) {
     const loader = document.getElementById('playlist-loader');
+    const overlay = document.getElementById('library-loading');
     const sidebar = document.getElementById('sidebar');
     if (isLoading) {
-        loader.style.display = 'block';
-        sidebar.classList.add('loading-active');
+        if (loader) loader.style.display = 'block';
+        if (overlay) overlay.classList.add('show');
+        if (sidebar) sidebar.classList.add('loading-active');
     } else {
-        loader.style.display = 'none';
-        sidebar.classList.remove('loading-active');
+        if (loader) loader.style.display = 'none';
+        if (overlay) overlay.classList.remove('show');
+        if (sidebar) sidebar.classList.remove('loading-active');
     }
 }
 

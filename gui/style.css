@@ -346,6 +346,38 @@
             display: none;
         }
 
+        .library-loading {
+            position: fixed;
+            inset: 0;
+            z-index: 1500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(5, 0, 0, 0.78);
+            backdrop-filter: blur(2px);
+        }
+
+        .library-loading.show {
+            display: flex;
+        }
+
+        .library-loading-box {
+            text-align: center;
+            padding: 26px 36px;
+            border: 1px solid #400000;
+            border-radius: 10px;
+            background: #0a0000;
+            box-shadow: 0 0 40px rgba(255, 0, 0, 0.18);
+        }
+
+        .library-loading-box p {
+            margin: 12px 0 0;
+            color: #bbb;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
         /* --- MAIN PLAYER --- */
         #main {
             flex: 1;
@@ -1336,6 +1368,24 @@ body.mini-active .browse-list {
     font-size: 12px;
     margin-bottom: 10px;
     min-height: 16px;
+}
+
+.tags-progress {
+    width: 100%;
+    height: 10px;
+    margin-bottom: 12px;
+    background: #150000;
+    border: 1px solid #3a0000;
+    border-radius: 6px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.tags-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #7a0000, var(--red), #ff6a6a);
+    box-shadow: 0 0 12px rgba(255, 0, 0, 0.5);
+    transition: width 0.25s ease;
 }
 
 .tags-list {

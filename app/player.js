@@ -107,8 +107,13 @@ if (progressBar) {
 }
 
 async function changeFolder() {
-    const files = await callApi('select_folder');
-    if (files) renderPlaylist(files);
+    setPlaylistLoading(true);
+    try {
+        const files = await callApi('select_folder');
+        if (files) renderPlaylist(files);
+    } finally {
+        setPlaylistLoading(false);
+    }
 }
 
 async function manualFile() {

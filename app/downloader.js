@@ -140,8 +140,10 @@ async function startDownload() {
 
     if(response && response.status === "success") {
         status.innerText = "🔥 " + (response.filename || "Download finished!");
+                setPlaylistLoading(true);
         const newFiles = await callApi('scan_folder');
-        if(newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
+        setPlaylistLoading(false);
+        if (newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
     } else {
         status.innerText = "❌ Download failed. Please try a different song.";
     }

@@ -563,11 +563,26 @@ async function pickTagFiles(mode) {
     setTagScope(mode, result.paths);
 }
 
+function setTagsProgress(active, percent) {
+    const bar = document.getElementById('tags-progress');
+    const fill = document.getElementById('tags-progress-fill');
+    if (!bar || !fill) return;
+    if (!active) {
+        bar.style.display = 'none';
+        fill.style.width = '0%';
+        return;
+    }
+    bar.style.display = 'block';
+    const p = Math.max(0, Math.min(100, percent || 0));
+    fill.style.width = p + '%';
+}
+
 function openTagsModal() {
     document.getElementById('tags-modal').style.display = 'block';
     document.getElementById('tags-list').innerHTML = '';
     document.getElementById('tags-apply-btn').style.display = 'none';
     document.getElementById('tags-scan-btn').disabled = false;
+    setTagsProgress(false, 0);
     setTagScope(tagScope.mode, tagScope.paths);
     document.getElementById('tags-status').textContent =
         'Choose All music, Single files or Folders. Then press SCAN.';
@@ -591,6 +606,7 @@ async function startTagScan() {
     list.innerHTML = '';
     applyBtn.style.display = 'none';
     scanBtn.disabled = true;
+    setTagsProgress(true, 0);
 
     const scanMode = tagScope.mode === 'all' ? 'all' : 'paths';
     const scanPaths = scanMode === 'all' ? [] : tagScope.paths;
@@ -598,6 +614,7 @@ async function startTagScan() {
     if (started && started.state === 'error') {
         status.textContent = 'Error: ' + (started.error || 'nothing selected');
         scanBtn.disabled = false;
+        setTagsProgress(false, 0);
         return;
     }
     if (started && started.state === 'running') {
@@ -609,9 +626,17 @@ async function startTagScan() {
         if (!data) return;
 
         if (data.state === 'running') {
-            status.textContent = data.phase === 'songs'
-                ? 'Searching music data... ' + (data.song_done || 0) + ' / ' + (data.song_total || 0) + ' songs'
-                : 'Searching music data... ' + data.done + ' / ' + data.total + ' folders';
+            let pct = 0;
+            if (data.phase === 'songs') {
+                const total = data.song_total || 0;
+                pct = total > 0 ? ((data.song_done || 0) / total) * 100 : 0;
+                status.textContent = 'Searching music data... ' + (data.song_done || 0) + ' / ' + (data.song_total || 0) + ' songs';
+            } else {
+                const total = data.total || 0;
+                pct = total > 0 ? ((data.done || 0) / total) * 100 : 0;
+                status.textContent = 'Searching music data... ' + data.done + ' / ' + data.total + ' folders';
+            }
+            setTagsProgress(true, pct);
             return;
         }
 
@@ -621,8 +646,10 @@ async function startTagScan() {
 
         if (data.state === 'error') {
             status.textContent = 'Error: ' + (data.error || 'unknown');
+            setTagsProgress(false, 0);
             return;
         }
+        setTagsProgress(true, 100);
         renderTagSummary(data.summary || [], data.checked || 0);
     }, 800);
 }
@@ -695,6 +722,7 @@ async function applyTagFixes() {
 
     applyBtn.disabled = true;
     status.textContent = 'Writing tags...';
+    setTagsProgress(false, 0);
 
     const result = await callApi('apply_tag_preview');
 
