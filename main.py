@@ -21,6 +21,7 @@ import platform
 import subprocess
 from pypresence import Presence
 import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # --- DOWNLOADER LIBRARIES ---
@@ -180,6 +181,23 @@ def upload_cover_to_public_host(mime, cover_data):
     except:
         pass
     return None
+
+def presence_cover_jpeg(data, mime=None):
+    """Macht aus einem Cover ein quadratisches JPEG (1024x1024) fuer Discord."""
+    if not data:
+        return data, mime
+    try:
+        result = subprocess.run(
+            [FFMPEG_PATH, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+             "-vf", "scale=1024:1024:force_original_aspect_ratio=increase,crop=1024:1024",
+             "-frames:v", "1", "-q:v", "3", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
+            input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15
+        )
+        if result.returncode == 0 and result.stdout.startswith(b"\xff\xd8"):
+            return result.stdout, "image/jpeg"
+    except Exception:
+        pass
+    return data, mime
 
 def get_itunes_cover_url(title, artist):
     """Sucht kostenfrei über die iTunes API nach dem Cover."""
@@ -586,6 +604,20 @@ def norm_text(text):
     return ' '.join(re.sub(r'[^a-z0-9]+', ' ', (text or '').lower()).split())
 
 
+def dedupe_key(title, artist=""):
+    """Schluessel fuer doppelte Songs: Titel + Haupt-Artist ohne Gross/Klein und Sonderzeichen."""
+    def plain(value):
+        value = unicodedata.normalize('NFKD', str(value or ''))
+        value = ''.join(ch for ch in value if not unicodedata.combining(ch))
+        return ''.join(ch for ch in value.lower() if ch.isalnum())
+
+    title_key = plain(title)
+    artist_key = plain(str(artist or '').split(',')[0])
+    if artist_key == 'unknownartist':
+        artist_key = ''
+    return title_key, artist_key
+
+
 def split_filename(stem):
     """Trennt 'Interpret - Titel' aus einem Dateinamen. Gibt (artist, title)."""
     name = clean_name(stem)
@@ -867,6 +899,8 @@ class Api:
         self._tag_plan = []
         self._config = self.load_config()
         self.current_path = self._config.get("default_path", str(Path.home() / "Music"))
+        self._library_cache = None
+        self._library_cache_root = None
         
         discord_id = DISCORD_CLIENT_ID or self._config.get("discord_client_id", "YOUR_DISCORD_ID")
         self._discord = DiscordManager(discord_id)
@@ -1110,6 +1144,87 @@ class Api:
                 return entries
         return {"error": last_error or "no results"}
 
+    @staticmethod
+    def _song_file_key(file_path):
+        """Liest Titel und Artist einer Datei fuer die Duplikat-Suche."""
+        title = ""
+        artist = ""
+        try:
+            if str(file_path).lower().endswith('.mp3'):
+                audio = MP3(file_path, ID3=ID3)
+                tags = audio.tags
+                if tags:
+                    if 'TIT2' in tags:
+                        title = str(tags['TIT2'].text[0])
+                    if 'TPE1' in tags:
+                        artist = str(tags['TPE1'].text[0])
+        except Exception:
+            pass
+        stem = os.path.splitext(os.path.basename(str(file_path)))[0]
+        if not title:
+            artist_part, title_part = split_filename(stem)
+            title = title_part or stem
+            if not artist:
+                artist = artist_part
+        key = dedupe_key(title, artist)
+        if not key[0]:
+            return None
+        return key, file_path
+
+    def _reset_library_cache(self):
+        self._library_cache = None
+        self._library_cache_root = None
+
+    def _library_index(self):
+        """Index aller Songs im Musikordner: Titel-Key -> Liste aus (Artist-Key, Pfad)."""
+        root = str(self.current_path)
+        if self._library_cache is not None and self._library_cache_root == root:
+            return self._library_cache
+        index = {}
+        try:
+            search_path = Path(root)
+            if search_path.exists():
+                files = [str(f) for f in search_path.rglob('*')
+                         if f.is_file() and f.suffix.lower() in AUDIO_EXTS]
+                with ThreadPoolExecutor(max_workers=8) as executor:
+                    futures = [executor.submit(self._song_file_key, fp) for fp in files]
+                    for fut in as_completed(futures):
+                        try:
+                            result = fut.result()
+                        except Exception:
+                            continue
+                        if result:
+                            (title_key, artist_key), path = result
+                            index.setdefault(title_key, []).append((artist_key, path))
+        except Exception:
+            pass
+        self._library_cache = index
+        self._library_cache_root = root
+        return index
+
+    def _find_existing_song(self, title, artist):
+        """Sucht einen Song in der Bibliothek. Gibt seinen Pfad oder None zurueck."""
+        title_key, artist_key = dedupe_key(title, artist)
+        if not title_key:
+            return None
+        for existing_artist, path in (self._library_index().get(title_key) or []):
+            if artist_key and existing_artist and artist_key != existing_artist:
+                continue
+            if os.path.exists(path):
+                return path
+        return None
+
+    def _remember_library_song(self, title, artist, path):
+        """Traegt einen neuen Download in den Index ein."""
+        if self._library_cache is None:
+            return
+        title_key, artist_key = dedupe_key(title, artist)
+        if not title_key:
+            return
+        entries = self._library_cache.setdefault(title_key, [])
+        if not any(os.path.normcase(p) == os.path.normcase(path) for _, p in entries):
+            entries.append((artist_key, path))
+
     def download_track(self, yt_url, use_spotify=False):
         try:
             with yt_dlp.YoutubeDL({'quiet': True, 'ffmpeg_location': FFMPEG_PATH}) as ydl:
@@ -1117,6 +1232,11 @@ class Api:
                 title = info.get('title', 'Unknown')
                 artist = info.get('artist') or info.get('channel') or info.get('uploader', 'Unknown Artist')
                 album = info.get('album', '')
+            # Song schon in der Bibliothek? Dann nichts doppelt laden.
+            existing = self._find_existing_song(title, artist)
+            if existing:
+                return {"status": "success", "filename": os.path.splitext(os.path.basename(existing))[0],
+                        "path": existing, "linked": True}
             clean_name = "".join([c for c in title if c.isalnum() or c in (' ', '.', '_')]).strip()
             temp_path = os.path.join(self.current_path, clean_name)
             final_path = temp_path + ".mp3"
@@ -1143,12 +1263,13 @@ class Api:
                     break
 
             self._apply_tags(final_path, title, artist, album, thumb_path)
+            self._remember_library_song(title, artist, final_path)
 
             if thumb_path:
                 try: os.remove(thumb_path)
                 except: pass
 
-            return {"status": "success", "filename": clean_name}
+            return {"status": "success", "filename": clean_name, "path": final_path}
         except Exception as e: return {"status": "error", "message": str(e)}
 
     def _apply_tags(self, file_path, yt_title, artist="Unknown Artist", album="", thumb_path=None,
@@ -1184,6 +1305,7 @@ class Api:
         root.destroy()
         if path:
             self.current_path = path
+            self._reset_library_cache()
             self.save_config(path)
             return self.scan_folder(path)
         return None
@@ -1306,8 +1428,9 @@ class Api:
         def _work():
             try:
                 cover_url = None
-                if raw_cover_data and cover_mime:
-                    cover_url = upload_cover_to_public_host(cover_mime, raw_cover_data)
+                if raw_cover_data:
+                    cover_data, cover_type = presence_cover_jpeg(raw_cover_data, cover_mime or "image/jpeg")
+                    cover_url = upload_cover_to_public_host(cover_type, cover_data)
                 if not cover_url:
                     cover_url = get_itunes_cover_url(title, artist)
                 # Wenn inzwischen ein anderes Lied läuft, diesen Treffer verwerfen
@@ -1566,6 +1689,12 @@ class Api:
         try:
             if not yt_url:
                 return {"status": "error", "message": "no url"}
+            # Song schon in einem anderen Album? Dann nur verlinken, nicht neu laden.
+            existing = self._find_existing_song(title, artist)
+            if existing:
+                return {"status": "success", "path": existing,
+                        "title": title or os.path.splitext(os.path.basename(existing))[0],
+                        "linked": True}
             name = "".join(c for c in (title or 'Unknown') if c.isalnum() or c in (' ', '.', '_')).strip()
             if not name:
                 name = "track"
@@ -1589,7 +1718,8 @@ class Api:
             cover_data, cover_mime = cover_from_data_url(cover)
             self._apply_tags(final_path, title or name, artist or 'Unknown Artist',
                              album or 'Inferno Downloads', None, cover_data, cover_mime)
-            return {"status": "success", "path": final_path, "title": title or name}
+            self._remember_library_song(title or name, artist or 'Unknown Artist', final_path)
+            return {"status": "success", "path": final_path, "title": title or name, "linked": False}
         except Exception as e:
             return {"status": "error", "message": str(e)}
     
