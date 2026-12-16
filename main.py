@@ -1306,7 +1306,7 @@ class Api:
 
     def download_track(self, yt_url, use_spotify=False):
         try:
-            info = self._extract_info_with_cookies(yt_url, {'quiet': True, 'ffmpeg_location': FFMPEG_PATH})
+            info = self._extract_info_with_cookies(yt_url, {'quiet': True, 'no_warnings': True, 'ffmpeg_location': FFMPEG_PATH})
             title = info.get('title', 'Unknown')
             artist = info.get('artist') or info.get('channel') or info.get('uploader', 'Unknown Artist')
             album = info.get('album', '')
@@ -1328,6 +1328,7 @@ class Api:
                 ],
                 'writethumbnail': True,
                 'quiet': True,
+                'no_warnings': True,
                 'ffmpeg_location': FFMPEG_PATH,
             }
             self._download_with_cookies(yt_url, ydl_opts)
@@ -1783,6 +1784,7 @@ class Api:
                 'format': 'bestaudio/best',
                 'outtmpl': base,
                 'quiet': True,
+                'no_warnings': True,
                 'ffmpeg_location': FFMPEG_PATH,
                 'postprocessors': [
                     {'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'},
