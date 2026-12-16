@@ -78,11 +78,11 @@ def _with_cookies(opts):
         options = dict(opts)
         options['cookiesfrombrowser'] = source
         result.append(options)
-        # Zweiter Versuch mit anderen YouTube-Clients, wenn der erste 429 bringt.
+        # Zweiter Versuch mit anderen YouTube-Clients, wenn der erste scheitert.
         fallback = dict(options)
         args = dict(fallback.get('extractor_args') or {})
         youtube_args = dict(args.get('youtube') or {})
-        youtube_args.setdefault('player_client', ['tv', 'web_embedded', 'mweb'])
+        youtube_args.setdefault('player_client', ['web_safari', 'web_embedded', 'mweb'])
         args['youtube'] = youtube_args
         fallback['extractor_args'] = args
         result.append(fallback)
@@ -1081,7 +1081,7 @@ class Api:
         """Liest Infos mit Chrome-Cookies, dann mit Opera-Cookies."""
         last_error = None
         for options in _with_cookies(opts):
-            for delay in (0, 5, 15):
+            for delay in (0, 20):
                 if delay:
                     time.sleep(delay)
                 try:
@@ -1098,7 +1098,7 @@ class Api:
         """Laedt eine Datei mit Chrome-Cookies, dann mit Opera-Cookies."""
         last_error = None
         for options in _with_cookies(opts):
-            for delay in (0, 5, 15):
+            for delay in (0, 20):
                 if delay:
                     time.sleep(delay)
                 try:
