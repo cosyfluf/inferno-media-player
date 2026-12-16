@@ -1072,15 +1072,25 @@ class Api:
         return ('list=' in q) or ('/playlist' in q) or ('/sets/' in q)
 
     @staticmethod
+    def _is_rate_limit(exc):
+        text = str(exc).lower()
+        return '429' in text or 'too many requests' in text
+
+    @staticmethod
     def _extract_info_with_cookies(url, opts, download=False):
         """Liest Infos mit Chrome-Cookies, dann mit Opera-Cookies."""
         last_error = None
         for options in _with_cookies(opts):
-            try:
-                with yt_dlp.YoutubeDL(options) as ydl:
-                    return ydl.extract_info(url, download=download)
-            except Exception as exc:
-                last_error = exc
+            for delay in (0, 5, 15):
+                if delay:
+                    time.sleep(delay)
+                try:
+                    with yt_dlp.YoutubeDL(options) as ydl:
+                        return ydl.extract_info(url, download=download)
+                except Exception as exc:
+                    last_error = exc
+                    if not Api._is_rate_limit(exc):
+                        break
         raise last_error
 
     @staticmethod
@@ -1088,12 +1098,17 @@ class Api:
         """Laedt eine Datei mit Chrome-Cookies, dann mit Opera-Cookies."""
         last_error = None
         for options in _with_cookies(opts):
-            try:
-                with yt_dlp.YoutubeDL(options) as ydl:
-                    ydl.download([url])
-                return
-            except Exception as exc:
-                last_error = exc
+            for delay in (0, 5, 15):
+                if delay:
+                    time.sleep(delay)
+                try:
+                    with yt_dlp.YoutubeDL(options) as ydl:
+                        ydl.download([url])
+                    return
+                except Exception as exc:
+                    last_error = exc
+                    if not Api._is_rate_limit(exc):
+                        break
         raise last_error
 
     def _song_from_url(self, url):
