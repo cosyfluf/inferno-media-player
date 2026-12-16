@@ -47,6 +47,46 @@ load_env()
 # Globale Variablen aus der Umgebung auslesen
 MEDIA_PORT = int(os.environ.get("MEDIA_PORT", 8080))
 FFMPEG_PATH = os.path.join(os.path.dirname(__file__), "ffmpeg.exe")
+def _cookie_sources():
+    """Liste der Browser-Cookie-Quellen: Chrome, dann Opera (auch Opera GX)."""
+    sources = []
+    chrome_db = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Google', 'Chrome',
+                             'User Data', 'Default', 'Network', 'Cookies')
+    if not os.path.isfile(chrome_db):
+        sources.append(('chrome',))
+    else:
+        try:
+            with open(chrome_db, 'rb'):
+                pass
+            sources.append(('chrome',))
+        except OSError:
+            # Chrome laeuft und sperrt die Datenbank. Dann ueberspringen.
+            pass
+    opera_root = os.path.join(os.environ.get('APPDATA', ''), 'Opera Software')
+    found = [os.path.join(opera_root, name)
+             for name in ('Opera Stable', 'Opera GX Stable')
+             if os.path.isdir(os.path.join(opera_root, name))]
+    for path in found or [None]:
+        sources.append(('opera', path) if path else ('opera',))
+    return sources
+
+
+def _with_cookies(opts):
+    """Gibt yt-dlp Optionen mit Cookies aus Chrome und danach Opera zurueck."""
+    result = []
+    for source in _cookie_sources():
+        options = dict(opts)
+        options['cookiesfrombrowser'] = source
+        result.append(options)
+        # Zweiter Versuch mit anderen YouTube-Clients, wenn der erste 429 bringt.
+        fallback = dict(options)
+        args = dict(fallback.get('extractor_args') or {})
+        youtube_args = dict(args.get('youtube') or {})
+        youtube_args.setdefault('player_client', ['tv', 'web_embedded', 'mweb'])
+        args['youtube'] = youtube_args
+        fallback['extractor_args'] = args
+        result.append(fallback)
+    return result
 
 # Discord Client-ID aus der .env auslesen
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
@@ -1031,12 +1071,36 @@ class Api:
         q = query.lower()
         return ('list=' in q) or ('/playlist' in q) or ('/sets/' in q)
 
+    @staticmethod
+    def _extract_info_with_cookies(url, opts, download=False):
+        """Liest Infos mit Chrome-Cookies, dann mit Opera-Cookies."""
+        last_error = None
+        for options in _with_cookies(opts):
+            try:
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    return ydl.extract_info(url, download=download)
+            except Exception as exc:
+                last_error = exc
+        raise last_error
+
+    @staticmethod
+    def _download_with_cookies(url, opts):
+        """Laedt eine Datei mit Chrome-Cookies, dann mit Opera-Cookies."""
+        last_error = None
+        for options in _with_cookies(opts):
+            try:
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    ydl.download([url])
+                return
+            except Exception as exc:
+                last_error = exc
+        raise last_error
+
     def _song_from_url(self, url):
         """Liefert einen Treffer direkt fuer einen eingefuegten Link."""
         try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True,
-                                   'ffmpeg_location': FFMPEG_PATH}) as ydl:
-                info = ydl.extract_info(url, download=False)
+            info = self._extract_info_with_cookies(
+                url, {'quiet': True, 'no_warnings': True, 'ffmpeg_location': FFMPEG_PATH})
         except Exception as exc:
             return {"error": str(exc)}
         return [{
@@ -1057,8 +1121,7 @@ class Api:
             'ffmpeg_location': FFMPEG_PATH,
         }
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(url, download=False)
+            info = self._extract_info_with_cookies(url, opts)
         except Exception as exc:
             return {"error": str(exc)}
         entries = []
@@ -1111,8 +1174,7 @@ class Api:
         # ytsearch geht immer, ytmusicsearch nur in manchen yt-dlp Versionen
         for target in (f"ytsearch5:{query}", f"ytmusicsearch5:{query}"):
             try:
-                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                    info = ydl.extract_info(target, download=False)
+                info = self._extract_info_with_cookies(target, ydl_opts)
             except Exception as exc:
                 last_error = str(exc)
                 continue
@@ -1227,11 +1289,10 @@ class Api:
 
     def download_track(self, yt_url, use_spotify=False):
         try:
-            with yt_dlp.YoutubeDL({'quiet': True, 'ffmpeg_location': FFMPEG_PATH}) as ydl:
-                info = ydl.extract_info(yt_url, download=False)
-                title = info.get('title', 'Unknown')
-                artist = info.get('artist') or info.get('channel') or info.get('uploader', 'Unknown Artist')
-                album = info.get('album', '')
+            info = self._extract_info_with_cookies(yt_url, {'quiet': True, 'ffmpeg_location': FFMPEG_PATH})
+            title = info.get('title', 'Unknown')
+            artist = info.get('artist') or info.get('channel') or info.get('uploader', 'Unknown Artist')
+            album = info.get('album', '')
             # Song schon in der Bibliothek? Dann nichts doppelt laden.
             existing = self._find_existing_song(title, artist)
             if existing:
@@ -1252,8 +1313,7 @@ class Api:
                 'quiet': True,
                 'ffmpeg_location': FFMPEG_PATH,
             }
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([yt_url])
+            self._download_with_cookies(yt_url, ydl_opts)
 
             thumb_path = None
             for ext in ['.webp', '.jpg', '.png', '.jpeg']:
@@ -1711,8 +1771,7 @@ class Api:
                     {'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'},
                 ],
             }
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([yt_url])
+            self._download_with_cookies(yt_url, ydl_opts)
             if not os.path.exists(final_path):
                 return {"status": "error", "message": "download failed"}
             cover_data, cover_mime = cover_from_data_url(cover)
