@@ -75,17 +75,19 @@ def _with_cookies(opts):
     """Gibt yt-dlp Optionen mit Cookies aus Chrome und danach Opera zurueck."""
     result = []
     for source in _cookie_sources():
-        options = dict(opts)
-        options['cookiesfrombrowser'] = source
-        result.append(options)
-        # Zweiter Versuch mit anderen YouTube-Clients, wenn der erste scheitert.
-        fallback = dict(options)
-        args = dict(fallback.get('extractor_args') or {})
+        base = dict(opts)
+        base['cookiesfrombrowser'] = source
+        # Erster Versuch ohne Webseite laden: das umgeht 429 auf der Webseite.
+        first = dict(base)
+        args = dict(first.get('extractor_args') or {})
         youtube_args = dict(args.get('youtube') or {})
+        youtube_args.setdefault('player_skip', ['webpage'])
         youtube_args.setdefault('player_client', ['web_safari', 'web_embedded', 'mweb'])
         args['youtube'] = youtube_args
-        fallback['extractor_args'] = args
-        result.append(fallback)
+        first['extractor_args'] = args
+        result.append(first)
+        # Zweiter Versuch mit den Standard-Clients.
+        result.append(base)
     return result
 
 # Discord Client-ID aus der .env auslesen
