@@ -1418,6 +1418,10 @@ class Api:
         try:
             meta = self.get_metadata(file_path, update_discord=False, embed_cover=False)
             has_cover = meta.pop("_has_cover", False)
+            try:
+                modified = os.path.getmtime(file_path)
+            except:
+                modified = 0
             return {
                 "name": meta["title"],
                 "artist": meta["artist"],
@@ -1426,6 +1430,7 @@ class Api:
                 "cover": self.get_cover_url(file_path),
                 "has_cover": has_cover,
                 "duration": meta["duration"],
+                "modified": modified,
                 "filename": str(Path(file_path).name)
             }
         except:

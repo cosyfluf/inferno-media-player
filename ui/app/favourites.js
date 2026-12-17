@@ -226,13 +226,13 @@ async function viewFavourite(id) {
         coverImg.style.display = "block";
     }
 
-    currentFavTracks = tracks;
+    currentFavTracks = (typeof sortSidebarTracks === 'function') ? sortSidebarTracks(tracks) : tracks;
     if (typeof clearSidebarAlbumScope === 'function') clearSidebarAlbumScope();
     const sidebar = document.getElementById('sidebar');
     if (sidebar) sidebar.classList.add('scope-active');
     if (typeof setSidebarAlbumLabel === 'function') setSidebarAlbumLabel(fav.name, 'Playlist');
-    if (typeof sidebarTracks !== 'undefined') sidebarTracks = tracks;
-    renderFavouriteTracks(tracks, fav.id);
+    if (typeof sidebarTracks !== 'undefined') sidebarTracks = currentFavTracks;
+    renderFavouriteTracks(currentFavTracks, fav.id);
 }
 
 function renderFavouriteTracks(tracks, favId) {

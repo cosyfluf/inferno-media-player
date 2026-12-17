@@ -6,6 +6,58 @@ let sidebarAlbumScope = null; // { title, kind, tracks } wenn nur das aktuelle A
 
 function sidebarPathKey(path) { return String(path || '').replace(/\\/g, '/'); }
 
+// Sortierung der Seitenleiste (wird im Browser gespeichert)
+const SIDEBAR_SORT_KEY = 'inferno_sidebar_sort';
+let sidebarSort = 'name';
+try { sidebarSort = localStorage.getItem(SIDEBAR_SORT_KEY) || 'name'; } catch (e) {}
+
+function sortSidebarTracks(tracks) {
+    const list = (tracks || []).slice();
+    const byName = (a, b) => String(a.name || a.filename || '').localeCompare(
+        String(b.name || b.filename || ''), undefined, { sensitivity: 'base', numeric: true });
+    const byText = (field) => (a, b) => String(a[field] || '').localeCompare(
+        String(b[field] || ''), undefined, { sensitivity: 'base' }) || byName(a, b);
+    if (sidebarSort === 'artist') return list.sort(byText('artist'));
+    if (sidebarSort === 'album') return list.sort(byText('album'));
+    if (sidebarSort === 'date_desc' || sidebarSort === 'date_asc') {
+        const dir = sidebarSort === 'date_desc' ? -1 : 1;
+        return list.sort((a, b) => ((Number(a.modified) || 0) - (Number(b.modified) || 0)) * dir || byName(a, b));
+    }
+    if (sidebarSort === 'duration_desc' || sidebarSort === 'duration_asc') {
+        const dir = sidebarSort === 'duration_desc' ? -1 : 1;
+        return list.sort((a, b) => ((Number(a.duration) || 0) - (Number(b.duration) || 0)) * dir || byName(a, b));
+    }
+    return list.sort(byName);
+}
+
+function setSidebarSort(value) {
+    sidebarSort = value || 'name';
+    try { localStorage.setItem(SIDEBAR_SORT_KEY, sidebarSort); } catch (e) {}
+    rerenderSidebar();
+}
+
+function rerenderSidebar() {
+    if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite && typeof renderFavouriteTracks === 'function') {
+        currentFavTracks = sortSidebarTracks(currentFavTracks);
+        sidebarTracks = currentFavTracks;
+        renderFavouriteTracks(currentFavTracks, currentFavId);
+        return;
+    }
+    if (sidebarAlbumScope) {
+        renderSidebarItems(sidebarAlbumScope.tracks, 'album');
+        setSidebarAlbumLabel(sidebarAlbumScope.title, sidebarAlbumScope.kind);
+    } else {
+        renderSidebarItems(playlist, 'library');
+    }
+}
+
+// Prueft, ob die Seitenleiste genau diese Liste zeigt (nur andere Reihenfolge).
+function sidebarMatchesList(list) {
+    if (!Array.isArray(list) || list.length === 0 || sidebarTracks.length !== list.length) return false;
+    const keys = new Set(sidebarTracks.map(t => sidebarPathKey(t.path)));
+    return list.every(t => keys.has(sidebarPathKey(t.path)));
+}
+
 function sidebarAttr(text) {
     return String(text || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -44,8 +96,11 @@ function setPlaylistLoading(isLoading) {
 
 function getActivePlaylist() {
     if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return currentFavTracks;
-    if (homeActiveTracks.length > 0) return homeActiveTracks;
+    if (homeActiveTracks.length > 0) {
+        return sidebarMatchesList(homeActiveTracks) ? sidebarTracks : homeActiveTracks;
+    }
     if (filteredPlaylist.length > 0) return filteredPlaylist;
+    if (sidebarTracks.length > 0) return sidebarTracks;
     return playlist;
 }
 
@@ -62,6 +117,8 @@ function refreshPlaylist() {
 }
 
 window.addEventListener('pywebviewready', async () => {
+    const sortSelect = document.getElementById('sidebar-sort');
+    if (sortSelect) sortSelect.value = sidebarSort;
     setPlaylistLoading(true);
     const files = await callApi('scan_folder');
     if (Array.isArray(files)) renderPlaylist(files);
@@ -69,7 +126,7 @@ window.addEventListener('pywebviewready', async () => {
 });
 
 function renderSidebarItems(tracks, mode) {
-    sidebarTracks = tracks || [];
+    sidebarTracks = sortSidebarTracks(tracks || []);
     const sidebar = document.getElementById('sidebar');
     if (sidebar) sidebar.classList.toggle('scope-active', mode === 'album');
     const container = document.getElementById('playlist');
@@ -175,7 +232,15 @@ function markActiveSidebarTrack(path) {
 
 // Klick in der Seitenleiste
 function selectTrackFromSidebar(i) {
-    selectTrack(i);
+    const track = sidebarTracks[i];
+    if (!track) return;
+    const globalIdx = playlist.findIndex(t => sidebarPathKey(t.path) === sidebarPathKey(track.path));
+    if (globalIdx >= 0) {
+        selectTrack(globalIdx);
+    } else {
+        playTrackByPath(track.path);
+        markActiveSidebarTrack(track.path);
+    }
 }
 
 function selectSidebarAlbumTrack(i) {
@@ -242,7 +307,7 @@ function showPlaylistContextMenu(event, index) {
     const old = document.querySelector('.fav-selector');
     if (old) old.remove();
 
-    const item = playlist[index];
+    const item = sidebarTracks[index] || playlist[index];
     if (!item) return;
 
     const menu = document.createElement('div');

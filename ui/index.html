@@ -86,6 +86,18 @@
             <span class="sidebar-scope-back" title="Back to library" data-i18n-title="sidebar.back_library" onclick="backToLocalFiles()">&#8592;</span>
             <span id="sidebar-album-label" class="sidebar-album-label"></span>
         </div>
+        <div id="sidebar-sort-bar">
+            <span class="sidebar-sort-label" data-i18n="sidebar.sort">SORT</span>
+            <select id="sidebar-sort" class="sidebar-sort-select" onchange="setSidebarSort(this.value)">
+                <option value="name" data-i18n="sidebar.sort_name">Title (A-Z)</option>
+                <option value="artist" data-i18n="sidebar.sort_artist">Artist (A-Z)</option>
+                <option value="album" data-i18n="sidebar.sort_album">Album (A-Z)</option>
+                <option value="date_desc" data-i18n="sidebar.sort_newest">Newest first</option>
+                <option value="date_asc" data-i18n="sidebar.sort_oldest">Oldest first</option>
+                <option value="duration_desc" data-i18n="sidebar.sort_longest">Longest first</option>
+                <option value="duration_asc" data-i18n="sidebar.sort_shortest">Shortest first</option>
+            </select>
+        </div>
         <div id="playlist-loader" class="loader-container" style="display: none;">
             <div class="loader"></div>
             <p style="color: #666; font-size: 0.8em; margin-top: 10px;" data-i18n="loader.scanning">Scanning Media...</p>

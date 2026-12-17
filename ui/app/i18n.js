@@ -99,6 +99,14 @@ const I18N = {
         'fav.remove_track_title': 'Remove from playlist',
 
         'sidebar.show_in_folder': 'Show in folder',
+        'sidebar.sort': 'SORT',
+        'sidebar.sort_name': 'Title (A-Z)',
+        'sidebar.sort_artist': 'Artist (A-Z)',
+        'sidebar.sort_album': 'Album (A-Z)',
+        'sidebar.sort_newest': 'Newest first',
+        'sidebar.sort_oldest': 'Oldest first',
+        'sidebar.sort_longest': 'Longest first',
+        'sidebar.sort_shortest': 'Shortest first',
 
         'settings.app': 'APP SETTINGS',
         'settings.audio': 'Audio & Video',
@@ -325,6 +333,14 @@ const I18N = {
         'fav.remove_track_title': 'Aus Playlist entfernen',
 
         'sidebar.show_in_folder': 'Im Ordner zeigen',
+        'sidebar.sort': 'SORTIERUNG',
+        'sidebar.sort_name': 'Titel (A-Z)',
+        'sidebar.sort_artist': 'Artist (A-Z)',
+        'sidebar.sort_album': 'Album (A-Z)',
+        'sidebar.sort_newest': 'Neueste zuerst',
+        'sidebar.sort_oldest': 'Älteste zuerst',
+        'sidebar.sort_longest': 'Längste zuerst',
+        'sidebar.sort_shortest': 'Kürzeste zuerst',
 
         'settings.app': 'APP-EINSTELLUNGEN',
         'settings.audio': 'Audio & Video',

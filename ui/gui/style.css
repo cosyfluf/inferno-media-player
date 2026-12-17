@@ -382,6 +382,31 @@
             padding: 0 2px;
         }
 
+        #sidebar-sort-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 14px 8px;
+        }
+
+        .sidebar-sort-label {
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: var(--red);
+        }
+
+        .sidebar-sort-select {
+            flex: 1;
+            min-width: 0;
+            background: #111;
+            color: #ddd;
+            border: 1px solid var(--t-400);
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
         .language-select {
             background: #111;
             color: #fff;
