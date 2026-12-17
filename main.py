@@ -2260,8 +2260,46 @@ def stop_plugin_processes():
 
 atexit.register(stop_plugin_processes)
 
+def _set_app_user_model_id():
+    """Eigene Taskleisten-Gruppe fuer Inferno (eigenes Icon statt Python)."""
+    if platform.system() != "Windows":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Inferno.MediaPlayer")
+    except Exception:
+        pass
+
+
+def _apply_black_titlebar(win=None):
+    """Setzt die Titelleiste des Fensters auf Schwarz (Windows)."""
+    if platform.system() != "Windows":
+        return
+    try:
+        import ctypes
+        native = getattr(win, "native", None) if win else None
+        if native is None or not hasattr(native, "Handle"):
+            return
+        hwnd = int(native.Handle.ToInt32())
+        dwm = ctypes.windll.dwmapi
+
+        def set_attr(attr, value):
+            val = ctypes.c_int(value)
+            dwm.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), ctypes.c_uint(attr),
+                                      ctypes.byref(val), ctypes.sizeof(val))
+
+        set_attr(20, 1)           # dunkle Titelleiste
+        set_attr(38, 2)           # dunkle Schaltflaechen
+        set_attr(35, 0x00000000)  # Hintergrund schwarz (Windows 11)
+        set_attr(36, 0x00FFFFFF)  # Text weiss (Windows 11)
+        set_attr(34, 0x00000000)  # Rahmen schwarz (Windows 11)
+    except Exception:
+        pass
+
+
 def run():
     global window
+    _set_app_user_model_id()
     start_plugin_processes()
     threading.Thread(target=start_server, daemon=True).start()
     api = Api()
@@ -2276,7 +2314,11 @@ def run():
         min_size=(1150, 687),
         background_color='#050000'
     )
-    webview.start(debug=api._config.get("devtools", True))
+    window.events.shown += lambda *_: _apply_black_titlebar(window)
+    window.events.loaded += lambda *_: _apply_black_titlebar(window)
+    window.events.restored += lambda *_: _apply_black_titlebar(window)
+    window.events.maximized += lambda *_: _apply_black_titlebar(window)
+    webview.start(debug=api._config.get("devtools", True), icon=str(BASE_DIR / "ui" / "icon.ico"))
 
 if __name__ == '__main__':
     run()
