@@ -43,7 +43,7 @@ window.addEventListener('pywebviewready', async () => {
 
 async function _loadPlugins() {
     try {
-        const plugins = await window.pywebview.api.get_plugins();
+        const plugins = await callApi('get_plugins');
         if (!plugins || plugins.length === 0) {
             _restoreVanillaDOM();
             return;
@@ -51,6 +51,7 @@ async function _loadPlugins() {
         plugins.forEach(plugin => {
             try {
                 const wrapper = document.createElement('script');
+                wrapper.setAttribute('data-plugin', plugin.name);
                 wrapper.textContent = `
                     (function() {
                         try {
@@ -78,7 +79,58 @@ async function _loadPlugins() {
 
 function reloadPlugins() {
     runPluginCleanup();
+    if (window.InfernoPluginAPI && window.InfernoPluginAPI.events) {
+        window.InfernoPluginAPI.events = { onPlay: [], onPause: [], onTrackChange: [] };
+    }
     _restoreVanillaDOM();
     document.querySelectorAll('script[data-plugin]').forEach(s => s.remove());
     _loadPlugins();
+}
+
+async function renderPluginSettings() {
+    const container = document.getElementById('plugins-list');
+    if (!container) return;
+    const plugins = await callApi('get_plugin_list');
+    container.innerHTML = '';
+    if (!plugins || plugins.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'desc-main';
+        empty.textContent = (typeof t === 'function') ? t('settings.plugins_empty') : 'No plugins found.';
+        container.appendChild(empty);
+        return;
+    }
+    plugins.forEach(plugin => {
+        const row = document.createElement('div');
+        row.className = 'setting-block';
+        const info = document.createElement('div');
+        info.className = 'setting-info';
+        const label = document.createElement('label');
+        label.className = 'label-main';
+        label.textContent = plugin.name;
+        info.appendChild(label);
+        const sw = document.createElement('label');
+        sw.className = 'switch';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = plugin.enabled === true;
+        input.onchange = () => togglePlugin(plugin.name, input.checked);
+        const slider = document.createElement('span');
+        slider.className = 'slider';
+        sw.appendChild(input);
+        sw.appendChild(slider);
+        row.appendChild(info);
+        row.appendChild(sw);
+        container.appendChild(row);
+    });
+}
+
+async function togglePlugin(name, enabled) {
+    const ok = await callApi('set_plugin_enabled', name, enabled);
+    if (!ok) {
+        renderPluginSettings();
+        return;
+    }
+    if (String(name).toLowerCase().endsWith('.js')) {
+        reloadPlugins();
+    }
 }

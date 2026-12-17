@@ -3,9 +3,17 @@
     "spotify_client_id": "YOUR_ID",
     "spotify_client_secret": "YOUR_SECRET",
     "discord_client_id": "YOUR_DISCORD_ID",
-    "devtools": false,
+    "devtools": true,
     "ambient_glow": true,
-    "theme_id": "violet",
-    "custom_themes": [],
-    "language": "en"
+    "theme_id": "custom-mxrvm4rjjc7x",
+    "custom_themes": [
+        {
+            "id": "custom-mxrvm4rjjc7x",
+            "name": "Royal Violet 2",
+            "accent": "#c266ff",
+            "dark": "#070310"
+        }
+    ],
+    "language": "en",
+    "disabled_plugins": []
 }

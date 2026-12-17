@@ -22,6 +22,9 @@ function toggleSettings(show) {
             const ag = document.getElementById('ambient-glow-toggle-settings');
             if (ag && cfg) ag.checked = cfg.ambient_glow === true;
         });
+        if (typeof renderPluginSettings === 'function') {
+            renderPluginSettings();
+        }
     } else {
         if (window.InfernoTheme && window.InfernoTheme.cancelPreview) {
             window.InfernoTheme.cancelPreview();

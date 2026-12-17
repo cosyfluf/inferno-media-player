@@ -265,6 +265,7 @@
             <div class="sidebar-item active" onclick="switchSettingsTab(event, 'tab-audio')" data-i18n="settings.audio">Audio & Video</div>
             <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-appearance')" data-i18n="settings.appearance">Appearance</div>
             <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-library')" data-i18n="settings.library">Library & Files</div>
+            <div class="sidebar-item" onclick="switchSettingsTab(event, 'tab-plugins')" data-i18n="settings.plugins">Plugins</div>
             
             <div class="separator"></div>
             
@@ -379,6 +380,13 @@
                         <button class="discord-btn-outline" onclick="manualFile()" style="padding: 10px 20px; background: transparent; color: white; border: 1px solid #4f545c; border-radius: 3px; cursor: pointer;" data-i18n="settings.open_file">Open File</button>
                     </div>
                 </div>
+            </section>
+
+            <!-- TAB: PLUGINS -->
+            <section id="tab-plugins" class="settings-tab-pane">
+                <h2 class="section-title-large" data-i18n="settings.plugins">Plugins</h2>
+                <p class="desc-main" data-i18n="settings.plugins_desc">Enable or disable plugins. Changes apply immediately.</p>
+                <div id="plugins-list"></div>
             </section>
 
             <!-- TAB: SYSTEM -->

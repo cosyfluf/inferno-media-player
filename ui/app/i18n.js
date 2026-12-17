@@ -130,6 +130,9 @@ const I18N = {
         'settings.open_file': 'Open File',
         'settings.dev_tools': 'DEV TOOLS (F12)',
         'settings.dev_tools_desc': 'Enable right-click inspector and debug console.',
+        'settings.plugins': 'Plugins',
+        'settings.plugins_desc': 'Enable or disable plugins. Changes apply immediately.',
+        'settings.plugins_empty': 'No plugins found.',
 
         'theme.custom': 'CUSTOM',
         'theme.save_changes': 'SAVE CHANGES',
@@ -353,6 +356,9 @@ const I18N = {
         'settings.open_file': 'Datei öffnen',
         'settings.dev_tools': 'DEV TOOLS (F12)',
         'settings.dev_tools_desc': 'Rechtsklick-Inspektor und Debug-Konsole aktivieren.',
+        'settings.plugins': 'Plugins',
+        'settings.plugins_desc': 'Plugins ein- oder ausschalten. Änderungen gelten sofort.',
+        'settings.plugins_empty': 'Keine Plugins gefunden.',
 
         'theme.custom': 'EIGEN',
         'theme.save_changes': 'ÄNDERUNGEN SPEICHERN',

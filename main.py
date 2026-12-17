@@ -956,7 +956,8 @@ class Api:
                 "ambient_glow": False,
                 "theme_id": "inferno",
                 "custom_themes": [],
-                "language": "en"
+                "language": "en",
+                "disabled_plugins": []
             }
             self.save_config_dict(default)
             return default
@@ -978,11 +979,14 @@ class Api:
                 if "language" not in cfg:
                     cfg["language"] = "en"
                     self.save_config_dict(cfg)
+                if "disabled_plugins" not in cfg:
+                    cfg["disabled_plugins"] = []
+                    self.save_config_dict(cfg)
                 return cfg
         except:
             return {"default_path": str(Path.home() / "Music"), "devtools": True,
                     "ambient_glow": False, "theme_id": "inferno", "custom_themes": [],
-                    "language": "en"}
+                    "language": "en", "disabled_plugins": []}
 
     def save_config_dict(self, config_dict):
         with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
@@ -1636,18 +1640,52 @@ class Api:
         t.start()
 
     def get_plugins(self):
-        """Scans the plugins directory for custom JS plugins."""
+        """Scans the plugins directory for enabled JS plugins."""
         plugins_dir = Path(__file__).parent / "plugins"
         if not plugins_dir.exists():
             plugins_dir.mkdir()
-            
+        disabled = set(self._config.get("disabled_plugins") or [])
         plugins = []
-        for file in plugins_dir.glob("*.js"):
+        for file in sorted(plugins_dir.glob("*.js")):
+            if file.name in disabled:
+                continue
             try:
                 with open(file, "r", encoding="utf-8") as f:
                     plugins.append({"name": file.name, "code": f.read()})
             except: pass
         return plugins
+
+    def get_plugin_list(self):
+        """Liste aller Plugins (JS und Python) mit Aktiv-Status."""
+        plugins_dir = Path(__file__).parent / "plugins"
+        if not plugins_dir.exists():
+            plugins_dir.mkdir()
+        disabled = set(self._config.get("disabled_plugins") or [])
+        result = []
+        for file in sorted(plugins_dir.glob("*.js")):
+            result.append({"name": file.name, "enabled": file.name not in disabled})
+        for file in sorted(plugins_dir.glob("*.py")):
+            if file.name.startswith("_"):
+                continue
+            result.append({"name": file.name, "enabled": file.name not in disabled})
+        return result
+
+    def set_plugin_enabled(self, name, enabled):
+        """Aktiviert oder deaktiviert ein Plugin und speichert das in config.json."""
+        script = _plugin_script(name)
+        if not script or not script.is_file():
+            return False
+        disabled = [p for p in (self._config.get("disabled_plugins") or []) if p != name]
+        if enabled:
+            if script.suffix.lower() == ".py":
+                start_plugin_process(name)
+        else:
+            disabled.append(name)
+            if script.suffix.lower() == ".py":
+                stop_plugin_process(name)
+        self._config["disabled_plugins"] = disabled
+        self.save_config_dict(self._config)
+        return True
 
 # --- FAVOURITES API ---
 
@@ -2148,33 +2186,72 @@ class Api:
         audio.save(v2_version=3)
 
 
-_PLUGIN_PROCESSES = []
+_PLUGIN_PROCESSES = {}
 
-def start_plugin_processes():
-    """Startet alle Python-Plugins (z.B. den Discord-Bot) automatisch mit."""
-    plugins_dir = BASE_DIR / "plugins"
-    if not plugins_dir.exists():
-        return
+def _read_disabled_plugins():
+    """Liest die Liste der deaktivierten Plugins aus config.json."""
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+        value = cfg.get("disabled_plugins", [])
+        if isinstance(value, list):
+            return [str(v) for v in value]
+    except:
+        pass
+    return []
+
+def _plugin_script(name):
+    """Findet eine Plugin-Datei (JS oder Python) im plugins-Ordner."""
+    if not isinstance(name, str) or not name or os.path.basename(name) != name:
+        return None
+    if name.startswith("_"):
+        return None
+    script = BASE_DIR / "plugins" / name
+    if script.suffix.lower() not in (".py", ".js"):
+        return None
+    return script
+
+def start_plugin_process(name):
+    """Startet ein Python-Plugin."""
+    script = _plugin_script(name)
+    if not script or script.suffix.lower() != ".py" or not script.is_file():
+        return False
+    old = _PLUGIN_PROCESSES.get(name)
+    if old and old.poll() is None:
+        return True
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
-    for script in sorted(plugins_dir.glob("*.py")):
-        if script.name.startswith("_"):
-            continue
-        try:
-            proc = subprocess.Popen([sys.executable, str(script)], cwd=str(BASE_DIR), env=env)
-            _PLUGIN_PROCESSES.append(proc)
-        except Exception:
-            pass
+    try:
+        _PLUGIN_PROCESSES[name] = subprocess.Popen([sys.executable, str(script)], cwd=str(BASE_DIR), env=env)
+        return True
+    except Exception:
+        return False
 
-def stop_plugin_processes():
-    """Beendet die mitgestarteten Plugin-Prozesse."""
-    for proc in _PLUGIN_PROCESSES:
+def stop_plugin_process(name):
+    """Beendet ein Python-Plugin."""
+    proc = _PLUGIN_PROCESSES.pop(name, None)
+    if proc:
         try:
             if proc.poll() is None:
                 proc.terminate()
         except Exception:
             pass
-    _PLUGIN_PROCESSES.clear()
+
+def start_plugin_processes():
+    """Startet alle aktiven Python-Plugins (z.B. den Discord-Bot) automatisch mit."""
+    plugins_dir = BASE_DIR / "plugins"
+    if not plugins_dir.exists():
+        return
+    disabled = _read_disabled_plugins()
+    for script in sorted(plugins_dir.glob("*.py")):
+        if script.name.startswith("_") or script.name in disabled:
+            continue
+        start_plugin_process(script.name)
+
+def stop_plugin_processes():
+    """Beendet die mitgestarteten Plugin-Prozesse."""
+    for name in list(_PLUGIN_PROCESSES):
+        stop_plugin_process(name)
 
 atexit.register(stop_plugin_processes)
 
