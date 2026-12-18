@@ -179,16 +179,34 @@
                     <p class="view-sub" id="home-sub" data-i18n="home.loading">Loading library...</p>
                 </div>
                 <div class="view-actions">
-                    <button class="app-btn" onclick="closeHome(); openDownloader()" data-i18n="home.download">Download</button>
-                    <button class="app-btn" onclick="openTagsModal()" data-i18n="home.music_data">Music data</button>
-                    <button class="app-btn" onclick="openAllSongs()" data-i18n="home.all_songs">All songs</button>
-                    <button class="app-btn" onclick="randomSong(); closeHome()" data-i18n="home.shuffle">Shuffle</button>
                     <button class="app-btn ghost" onclick="closeHome()" data-i18n="home.player">&#9654; Player</button>
                 </div>
             </div>
             <div class="home-search-wrap">
-                <input type="search" id="home-search-input" autocomplete="off"
-                    placeholder="Search songs, artists and albums..." data-i18n-placeholder="home.search_placeholder">
+                <div class="home-search-row">
+                    <div class="home-search-actions">
+                        <button class="app-btn icon-btn" onclick="closeHome(); openDownloader()"
+                            title="Download" data-i18n-title="home.download">
+                            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                        </button>
+                        <button class="app-btn icon-btn" onclick="openTagsModal()"
+                            title="Music data" data-i18n-title="home.music_data">
+                            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16zM16 17H5V7h11l3.55 5L16 17z"/></svg>
+                        </button>
+                    </div>
+                    <input type="search" id="home-search-input" autocomplete="off"
+                        placeholder="Search songs, artists and albums..." data-i18n-placeholder="home.search_placeholder">
+                    <div class="home-search-actions right">
+                        <button class="app-btn icon-btn" onclick="openAllSongs()"
+                            title="All songs" data-i18n-title="home.all_songs">
+                            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+                        </button>
+                        <button class="app-btn icon-btn" onclick="randomSong(); closeHome()"
+                            title="Shuffle" data-i18n-title="home.shuffle">
+                            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+                        </button>
+                    </div>
+                </div>
                 <div class="home-filters">
                     <span class="home-filter-label" data-i18n="home.search_in">SEARCH IN</span>
                     <button class="home-filter" data-filter="songs" onclick="toggleHomeFilter('songs')" data-i18n="home.filter.songs">Songs</button>

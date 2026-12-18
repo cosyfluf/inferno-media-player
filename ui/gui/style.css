@@ -1654,6 +1654,37 @@ body.mini-active .browse-list {
     flex-shrink: 0;
 }
 
+.home-search-row {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 620px) 1fr;
+    align-items: center;
+    gap: 14px;
+}
+
+.home-search-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.home-search-actions.right {
+    justify-content: flex-end;
+}
+
+.app-btn.icon-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.app-btn.icon-btn svg {
+    fill: currentColor;
+}
+
 #home-search-input {
     width: 100%;
     box-sizing: border-box;
@@ -1681,6 +1712,7 @@ body.mini-active .browse-list {
 .home-filters {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     margin-top: 10px;
     flex-wrap: wrap;
