@@ -2135,8 +2135,7 @@ body.mini-active .browse-list {
 }
 
 #main:has(#home-view.open) ~ #now-album-panel,
-#main:has(#browse-view.open) ~ #now-album-panel,
-body.focus-mode #now-album-panel {
+#main:has(#browse-view.open) ~ #now-album-panel {
     display: none;
 }
 
@@ -2281,34 +2280,4 @@ body.focus-mode #now-album-panel {
     font-size: 11px;
     color: #777;
     flex-shrink: 0;
-}
-
-.cover-fullscreen-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 3;
-    width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid var(--t-400);
-    border-radius: 6px;
-    cursor: pointer;
-    opacity: 0.8;
-    transition: 0.2s;
-}
-
-.cover-fullscreen-btn svg {
-    fill: #fff;
-    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
-}
-
-.cover-fullscreen-btn:hover {
-    opacity: 1;
-    background: rgba(var(--red-rgb), 0.55);
-    border-color: var(--red);
 }

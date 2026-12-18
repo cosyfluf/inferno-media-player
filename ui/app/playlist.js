@@ -4,8 +4,6 @@ let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und
 let sidebarTracks = []; // Songs, die gerade in der Seitenleiste stehen
 let sidebarAlbumScope = null; // { title, kind, tracks } wenn nur das aktuelle Album oder die aktuelle Liste angezeigt wird
 let currentSidebarTrackPath = null;
-let focusModeActive = false;
-let sidebarHiddenBeforeFocus = false;
 
 function sidebarPathKey(path) { return String(path || '').replace(/\\/g, '/'); }
 
@@ -166,7 +164,6 @@ function refreshPlaylist(options) {
 window.addEventListener('pywebviewready', async () => {
     const sortSelect = document.getElementById('sidebar-sort');
     if (sortSelect) sortSelect.value = sidebarSort;
-    updateFocusModeButton();
     setPlaylistLoading(true);
     const files = await callApi('scan_folder');
     if (Array.isArray(files)) renderPlaylist(files);
@@ -292,40 +289,6 @@ function selectNowAlbumTrack(i) {
         playTrackByPath(track.path);
         markActiveSidebarTrack(track.path);
     }
-}
-
-// --- VOLLBILD: Seitenleiste und rechte Liste einklappen ---
-
-function updateFocusModeButton() {
-    const btn = document.getElementById('cover-fullscreen-btn');
-    const icon = document.getElementById('cover-fullscreen-icon');
-    if (btn) btn.title = focusModeActive ? t('player.exit_fullscreen') : t('player.fullscreen');
-    if (icon) icon.setAttribute('d', focusModeActive
-        ? 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z'
-        : 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z');
-}
-
-function setFocusMode(active) {
-    focusModeActive = !!active;
-    const sidebar = document.getElementById('sidebar');
-    const arrow = document.getElementById('sidebar-toggle');
-    if (focusModeActive) {
-        sidebarHiddenBeforeFocus = sidebar ? sidebar.classList.contains('hidden') : true;
-        if (sidebar) sidebar.classList.add('hidden');
-        if (arrow) arrow.classList.add('collapsed');
-        document.body.classList.add('focus-mode');
-    } else {
-        document.body.classList.remove('focus-mode');
-        if (!sidebarHiddenBeforeFocus) {
-            if (sidebar) sidebar.classList.remove('hidden');
-            if (arrow) arrow.classList.remove('collapsed');
-        }
-    }
-    updateFocusModeButton();
-}
-
-function toggleFocusMode() {
-    setFocusMode(!focusModeActive);
 }
 
 function refreshSidebarAlbumScope() {
@@ -457,7 +420,6 @@ window.addEventListener('pywebviewready', () => {
 });
 
 window.addEventListener('language-changed', () => {
-    updateFocusModeButton();
     if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return;
     if (!Array.isArray(playlist)) return;
     if (sidebarAlbumScope) {
