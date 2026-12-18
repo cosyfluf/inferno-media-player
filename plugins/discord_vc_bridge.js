@@ -8,6 +8,7 @@ const BOT_WS_URL = 'ws://127.0.0.1:8081/ws';
 
 let ws = null;
 let processor = null;
+let stopped = false;
 let botVolume = 1.0;
 let injectedUI = [];
 
@@ -63,10 +64,12 @@ setTimeout(() => {
 }, 1000);
 
 function connectWebSocket() {
+    if (stopped) return;
     ws = new WebSocket(BOT_WS_URL);
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => console.log("Verbunden mit Discord Bot Audio-Stream!");
     ws.onclose = () => {
+        if (stopped) return;
         console.log("Verbindung zum Bot verloren. Versuche Reconnect in 5s...");
         setTimeout(connectWebSocket, 5000);
     };
@@ -76,9 +79,10 @@ function connectWebSocket() {
 connectWebSocket();
 
 window.InfernoPluginAPI.registerCleanup(() => {
+    stopped = true;
     cleanupUI();
-    if (ws) { ws.close(); ws = null; }
-    if (processor) { processor.disconnect(); processor = null; }
+    if (ws) { ws.onclose = null; try { ws.close(); } catch(e) {} ws = null; }
+    if (processor) { try { processor.disconnect(); } catch(e) {} processor = null; }
     delete window.InfernoBot;
 });
 

@@ -15,9 +15,5 @@
         }
     ],
     "language": "en",
-    "disabled_plugins": [
-        "example_plugin.js",
-        "discord_vc_bridge.js",
-        "discord_vc_bot.py"
-    ]
+    "disabled_plugins": []
 }

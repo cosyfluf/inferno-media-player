@@ -3,16 +3,13 @@ let _lastPluginSnapshot = null;
 
 function _snapshotVanillaDOM() {
     _lastPluginSnapshot = {
-        controls: document.querySelector('.controls').innerHTML,
         headStyles: Array.from(document.querySelectorAll('style')).map(s => s.outerHTML),
     };
 }
 
 function _restoreVanillaDOM() {
-    const controls = document.querySelector('.controls');
-    if (controls && _lastPluginSnapshot) {
-        controls.innerHTML = _lastPluginSnapshot.controls;
-    }
+    // Die Player-Steuerung nicht neu schreiben: sonst verlieren Player-Skripte
+    // ihre Element-Referenzen und Listener (Play-Icon, Fortschritt, Seeking).
     if (_lastPluginSnapshot) {
         const currentStyles = document.querySelectorAll('style');
         const currentStyleSet = new Set(Array.from(currentStyles).map(s => s.outerHTML));

@@ -10,8 +10,9 @@ window.InfernoPluginAPI.on('onTrackChange', (meta) => {
     console.log("Track changed to:", meta.title, "by", meta.artist);
 });
 
+let visualizerRaf = null;
 function customVisualizerEffect() {
-    requestAnimationFrame(customVisualizerEffect);
+    visualizerRaf = requestAnimationFrame(customVisualizerEffect);
     const freqData = window.InfernoPluginAPI.getFrequencyData();
     if (freqData) {
         let bassSum = 0;
@@ -22,3 +23,8 @@ function customVisualizerEffect() {
 }
 
 customVisualizerEffect();
+
+window.InfernoPluginAPI.registerCleanup(() => {
+    if (visualizerRaf !== null) cancelAnimationFrame(visualizerRaf);
+    visualizerRaf = null;
+});
