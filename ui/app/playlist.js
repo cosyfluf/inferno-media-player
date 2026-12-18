@@ -3,6 +3,9 @@ let currentFavTracks = [];
 let homeActiveTracks = []; // Songs aus Home/Genre-Ansicht: bestimmen "Next" und "Previous"
 let sidebarTracks = []; // Songs, die gerade in der Seitenleiste stehen
 let sidebarAlbumScope = null; // { title, kind, tracks } wenn nur das aktuelle Album oder die aktuelle Liste angezeigt wird
+let currentSidebarTrackPath = null;
+let focusModeActive = false;
+let sidebarHiddenBeforeFocus = false;
 
 function sidebarPathKey(path) { return String(path || '').replace(/\\/g, '/'); }
 
@@ -163,6 +166,7 @@ function refreshPlaylist(options) {
 window.addEventListener('pywebviewready', async () => {
     const sortSelect = document.getElementById('sidebar-sort');
     if (sortSelect) sortSelect.value = sidebarSort;
+    updateFocusModeButton();
     setPlaylistLoading(true);
     const files = await callApi('scan_folder');
     if (Array.isArray(files)) renderPlaylist(files);
@@ -214,7 +218,112 @@ function renderPlaylist(files) {
         renderSidebarItems(playlist, 'library');
         setSidebarAlbumLabel('');
     }
+    renderNowAlbumPanel();
     window.dispatchEvent(new Event('library-updated'));
+}
+
+// --- RECHTE LISTE: Songs des aktuellen Albums ---
+
+function nowAlbumScope() {
+    if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return null;
+    if (!sidebarAlbumScope) return null;
+    if (String(sidebarAlbumScope.kind || '').toLowerCase() !== 'album') return null;
+    return sidebarAlbumScope;
+}
+
+function renderNowAlbumPanel() {
+    const panel = document.getElementById('now-album-panel');
+    const list = document.getElementById('now-album-list');
+    const titleEl = document.getElementById('now-album-title');
+    const subEl = document.getElementById('now-album-sub');
+    if (!panel || !list) return;
+    const scope = nowAlbumScope();
+    if (!scope || !Array.isArray(scope.tracks) || scope.tracks.length === 0) {
+        panel.classList.remove('show');
+        list.innerHTML = '';
+        return;
+    }
+
+    const activeKey = currentSidebarTrackPath ? sidebarPathKey(currentSidebarTrackPath) : '';
+    if (titleEl) titleEl.textContent = scope.title || t('kind.album');
+    if (subEl) {
+        const artist = (scope.tracks[0] && scope.tracks[0].artist) ? scope.tracks[0].artist : '';
+        subEl.textContent = (artist ? artist + ' | ' : '') + t('home.songs_count', { n: scope.tracks.length });
+    }
+
+    list.innerHTML = scope.tracks.map((tr, i) => {
+        const cover = tr.cover && tr.cover !== '' ? tr.cover : 'alt.png';
+        const active = activeKey && sidebarPathKey(tr.path) === activeKey;
+        const dur = tr.duration ? fmt(tr.duration) : '';
+        return `
+        <div class="now-album-item${active ? ' active' : ''}" data-path="${sidebarAttr(sidebarPathKey(tr.path))}" onclick="selectNowAlbumTrack(${i})">
+            <span class="now-album-num">${i + 1}</span>
+            <img src="${cover}" onerror="this.onerror=null;this.src='alt.png'" alt="">
+            <div class="now-album-text">
+                <div class="now-album-name">${sidebarAttr(tr.name || tr.filename || '')}</div>
+                <div class="now-album-artist">${sidebarAttr(tr.artist || t('browse.unknown_artist'))}</div>
+            </div>
+            <span class="now-album-dur">${dur}</span>
+        </div>`;
+    }).join('');
+    panel.classList.add('show');
+}
+
+function updateNowAlbumPanelActive(path) {
+    const key = sidebarPathKey(path);
+    document.querySelectorAll('#now-album-list .now-album-item').forEach(el => {
+        const active = el.dataset && el.dataset.path === key;
+        el.classList.toggle('active', active);
+        if (active) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+}
+
+function selectNowAlbumTrack(i) {
+    const scope = nowAlbumScope();
+    if (!scope) return;
+    const track = scope.tracks[i];
+    if (!track) return;
+    const globalIdx = playlist.findIndex(t => sidebarPathKey(t.path) === sidebarPathKey(track.path));
+    if (globalIdx >= 0) {
+        selectTrack(globalIdx);
+    } else {
+        playTrackByPath(track.path);
+        markActiveSidebarTrack(track.path);
+    }
+}
+
+// --- VOLLBILD: Seitenleiste und rechte Liste einklappen ---
+
+function updateFocusModeButton() {
+    const btn = document.getElementById('cover-fullscreen-btn');
+    const icon = document.getElementById('cover-fullscreen-icon');
+    if (btn) btn.title = focusModeActive ? t('player.exit_fullscreen') : t('player.fullscreen');
+    if (icon) icon.setAttribute('d', focusModeActive
+        ? 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z'
+        : 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z');
+}
+
+function setFocusMode(active) {
+    focusModeActive = !!active;
+    const sidebar = document.getElementById('sidebar');
+    const arrow = document.getElementById('sidebar-toggle');
+    if (focusModeActive) {
+        sidebarHiddenBeforeFocus = sidebar ? sidebar.classList.contains('hidden') : true;
+        if (sidebar) sidebar.classList.add('hidden');
+        if (arrow) arrow.classList.add('collapsed');
+        document.body.classList.add('focus-mode');
+    } else {
+        document.body.classList.remove('focus-mode');
+        if (!sidebarHiddenBeforeFocus) {
+            if (sidebar) sidebar.classList.remove('hidden');
+            if (arrow) arrow.classList.remove('collapsed');
+        }
+    }
+    updateFocusModeButton();
+}
+
+function toggleFocusMode() {
+    setFocusMode(!focusModeActive);
 }
 
 function refreshSidebarAlbumScope() {
@@ -236,6 +345,7 @@ function setSidebarAlbumScope(tracks, title, updateActive, kind) {
     if (updateActive !== false) homeActiveTracks = sidebarAlbumScope.tracks.slice();
     renderSidebarItems(sidebarAlbumScope.tracks, 'album');
     setSidebarAlbumLabel(sidebarAlbumScope.title, sidebarAlbumScope.kind);
+    renderNowAlbumPanel();
 }
 
 function clearSidebarAlbumScope() {
@@ -243,6 +353,7 @@ function clearSidebarAlbumScope() {
     const sidebar = document.getElementById('sidebar');
     if (sidebar) sidebar.classList.remove('scope-active');
     setSidebarAlbumLabel('');
+    renderNowAlbumPanel();
 }
 
 function sidebarContainsTrack(track) {
@@ -273,12 +384,14 @@ function scopeSidebarToTrackAlbum(track) {
 }
 
 function markActiveSidebarTrack(path) {
+    currentSidebarTrackPath = path || null;
     const key = sidebarPathKey(path);
     document.querySelectorAll('.playlist-item').forEach(el => {
         const active = el.dataset && el.dataset.path === key;
         el.classList.toggle('active', active);
         if (active) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
+    updateNowAlbumPanelActive(path);
 }
 
 // Klick in der Seitenleiste
@@ -342,6 +455,7 @@ window.addEventListener('pywebviewready', () => {
 });
 
 window.addEventListener('language-changed', () => {
+    updateFocusModeButton();
     if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return;
     if (!Array.isArray(playlist)) return;
     if (sidebarAlbumScope) {
@@ -350,6 +464,7 @@ window.addEventListener('language-changed', () => {
     } else {
         renderSidebarItems(playlist, 'library');
     }
+    renderNowAlbumPanel();
 });
 
 function showPlaylistContextMenu(event, index) {

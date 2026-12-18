@@ -23,6 +23,8 @@ const I18N = {
         'player.unknown_title': 'Unknown Title',
         'player.unknown_artist': 'Inferno Artist',
         'player.no_album': 'No Album',
+        'player.fullscreen': 'Fullscreen',
+        'player.exit_fullscreen': 'Exit fullscreen',
         'time.live': 'LIVE',
 
         'home.title': 'HOME',
@@ -271,6 +273,8 @@ const I18N = {
         'player.unknown_title': 'Unbekannter Titel',
         'player.unknown_artist': 'Inferno Artist',
         'player.no_album': 'Kein Album',
+        'player.fullscreen': 'Vollbild',
+        'player.exit_fullscreen': 'Vollbild beenden',
         'time.live': 'LIVE',
 
         'home.title': 'HOME',

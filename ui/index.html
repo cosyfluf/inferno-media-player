@@ -117,6 +117,11 @@
             <div id="media-display">
                 <img id="cover" src="alt.png" crossorigin="anonymous" onerror="this.src='alt.png'; this.onerror=null;">
                 <video id="video" style="display:none;" crossorigin="anonymous"></video>
+                <button id="cover-fullscreen-btn" class="cover-fullscreen-btn" type="button" onclick="toggleFocusMode()">
+                    <svg viewBox="0 0 24 24" width="22" height="22">
+                        <path id="cover-fullscreen-icon" d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+                    </svg>
+                </button>
             </div>
         </div>
 
@@ -259,6 +264,15 @@
             </div>
         </div>
     </div>
+
+    <!-- Rechte Liste: Songs des aktuellen Albums -->
+    <aside id="now-album-panel" class="now-album-panel">
+        <div class="now-album-head">
+            <div id="now-album-title" class="now-album-title"></div>
+            <div id="now-album-sub" class="now-album-sub"></div>
+        </div>
+        <div id="now-album-list" class="now-album-list"></div>
+    </aside>
 
     <!----menu---->
     <svg class="burger" viewBox="0 0 24 24" width="35"
