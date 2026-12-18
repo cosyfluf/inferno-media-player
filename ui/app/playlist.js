@@ -222,7 +222,12 @@ function refreshSidebarAlbumScope() {
     const byPath = new Map();
     playlist.forEach(t => byPath.set(sidebarPathKey(t.path), t));
     sidebarAlbumScope.tracks = (sidebarAlbumScope.tracks || [])
-        .map(t => byPath.get(sidebarPathKey(t.path)) || t);
+        .map(t => {
+            const fresh = byPath.get(sidebarPathKey(t.path));
+            if (!fresh) return t;
+            // Cover der aktuellen Album-Ansicht behalten (z. B. eigenes Album-Cover).
+            return Object.assign({}, fresh, { cover: t.cover || fresh.cover });
+        });
 }
 
 function setSidebarAlbumScope(tracks, title, updateActive, kind) {

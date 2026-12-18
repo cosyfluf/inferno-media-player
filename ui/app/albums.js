@@ -28,13 +28,16 @@ function albumTracks(album) {
     const byPath = new Map();
     (typeof playlist !== 'undefined' ? playlist : []).forEach(t => byPath.set(albumNormPath(t.path), t));
     const out = [];
+    const albumCover = album.cover || 'alt.png';
     (album.tracks || []).forEach(path => {
         const key = albumNormPath(path);
         const found = byPath.get(key);
-        if (found) out.push(found);
+        // Im Album tragen alle Songs das Cover dieses Albums.
+        // Das eigene Cover der Datei bleibt in der Bibliothek erhalten.
+        if (found) out.push(Object.assign({}, found, { cover: albumCover }));
         else out.push({
             name: key.split('/').pop(), artist: album.artist,
-            cover: album.cover, path: path, duration: 0
+            cover: albumCover, path: path, duration: 0
         });
     });
     return out;
