@@ -7,10 +7,17 @@ let albumDetailId = null;
 
 function albumNormPath(p) { return String(p || '').replace(/\\/g, '/'); }
 
-async function loadUserAlbums() {
-    if (!window.pywebview || !window.pywebview.api) return;
-    const list = await callApi('load_albums');
-    userAlbums = Array.isArray(list) ? list : [];
+let albumsLoadPromise = null;
+
+function loadUserAlbums() {
+    if (!albumsLoadPromise) {
+        albumsLoadPromise = (async () => {
+            if (!window.pywebview || !window.pywebview.api) return;
+            const list = await callApi('load_albums');
+            userAlbums = Array.isArray(list) ? list : [];
+        })();
+    }
+    return albumsLoadPromise;
 }
 
 async function saveUserAlbums() {

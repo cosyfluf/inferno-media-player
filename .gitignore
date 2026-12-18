@@ -11,3 +11,4 @@ ffprobe.exe
 history.json
 data/favourites.json
 data/playlists.json
+data/pending_download.json

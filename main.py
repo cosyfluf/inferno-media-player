@@ -122,6 +122,9 @@ HISTORY_FILE = DATA_DIR / "history.json"
 #---USER ALBUMS (vom Nutzer selbst gebaute Alben)---
 ALBUMS_FILE = DATA_DIR / "albums.json"
 
+#---PENDING DOWNLOAD (fuer Fortsetzen nach Neustart)---
+PENDING_DOWNLOAD_FILE = DATA_DIR / "pending_download.json"
+
 def image_file_data_url(path):
     """Liest ein Bild und gibt es als data URL zurueck (fuer Alben-Cover)."""
     ext = os.path.splitext(str(path))[1].lower()
@@ -1900,6 +1903,40 @@ class Api:
         try:
             with open(ALBUMS_FILE, 'w', encoding='utf-8') as f:
                 json.dump(albums or [], f, indent=4, ensure_ascii=False)
+            return True
+        except:
+            return False
+
+    # --- LAUFENDER DOWNLOAD (fuer Fortsetzen nach Neustart) ---
+
+    def load_pending_download(self):
+        """Laedt den zuletzt gespeicherten Download-Job."""
+        if not PENDING_DOWNLOAD_FILE.exists():
+            return {}
+        try:
+            with open(PENDING_DOWNLOAD_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except:
+            return {}
+
+    def save_pending_download(self, job):
+        """Speichert den Download-Job sicher ueber eine temporaere Datei."""
+        try:
+            PENDING_DOWNLOAD_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = PENDING_DOWNLOAD_FILE.with_suffix(".tmp")
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(job or {}, f, indent=4, ensure_ascii=False)
+            os.replace(tmp, PENDING_DOWNLOAD_FILE)
+            return True
+        except:
+            return False
+
+    def clear_pending_download(self):
+        """Loescht den Download-Job nach dem Abschluss."""
+        try:
+            if PENDING_DOWNLOAD_FILE.exists():
+                PENDING_DOWNLOAD_FILE.unlink()
             return True
         except:
             return False

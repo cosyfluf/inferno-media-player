@@ -114,6 +114,14 @@ function dlEndProgress() {
     if (box) box.style.display = 'none';
 }
 
+async function savePendingJob(job) {
+    try { await callApi('save_pending_download', job); } catch (e) {}
+}
+
+async function clearPendingJob() {
+    try { await callApi('clear_pending_download'); } catch (e) {}
+}
+
 function openDownloader(albumId) {
     dlAlbumId = albumId || null;
     dlEndProgress();
@@ -242,23 +250,46 @@ async function startPlaylistDownload(playlist) {
     const entries = (playlist && playlist.entries) || [];
     if (entries.length === 0) return;
     const useSpotify = document.getElementById('dl-spotify').checked;
+    await runPlaylistDownload({
+        kind: 'playlist',
+        albumId: dlAlbumId || null,
+        useSpotify: useSpotify,
+        entries: entries.map(e => ({ url: e.url, title: e.title || '' })),
+        index: 0,
+        done: 0,
+        failed: 0
+    });
+}
+
+async function runPlaylistDownload(job) {
+    const entries = job.entries || [];
+    if (entries.length === 0) {
+        await clearPendingJob();
+        return;
+    }
+    const useSpotify = !!job.useSpotify;
     const status = document.getElementById('dl-status');
     const btn = document.getElementById('dl-playlist-btn');
     if (btn) btn.disabled = true;
     document.getElementById('dl-step-2').style.display = 'none';
 
-    const album = (dlAlbumId && typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
-    let done = 0;
-    let failed = 0;
+    const album = (job.albumId && typeof findUserAlbum === 'function') ? findUserAlbum(job.albumId) : null;
+    let done = Number(job.done) || 0;
+    let failed = Number(job.failed) || 0;
+    let startIndex = Math.max(0, Math.min(Number(job.index) || 0, entries.length - 1));
     status.innerText = '';
-    dlBeginProgress({ index: 0, total: entries.length, song: entries[0].title || '' });
+    dlBeginProgress({ index: startIndex, total: entries.length, song: entries[startIndex].title || '' });
 
-    for (let i = 0; i < entries.length; i++) {
+    for (let i = startIndex; i < entries.length; i++) {
         const item = entries[i];
         if (dlPlaylist) {
             dlPlaylist.index = i;
             dlPlaylist.song = item.title || '';
         }
+        await savePendingJob({
+            kind: 'playlist', albumId: job.albumId || null, useSpotify: useSpotify,
+            entries: entries, index: i, done: done, failed: failed
+        });
         let response;
         if (album) {
             response = await callApi('download_album_track', item.url, item.title,
@@ -272,14 +303,22 @@ async function startPlaylistDownload(playlist) {
                 album.tracks = album.tracks || [];
                 const path = response.path || '';
                 const already = album.tracks.some(p => String(p).replace(/\\/g, '/') === path.replace(/\\/g, '/'));
-                if (path && !already) album.tracks.push(path);
+                if (path && !already) {
+                    album.tracks.push(path);
+                    await saveUserAlbums();
+                }
             }
         } else {
             failed++;
         }
+        await savePendingJob({
+            kind: 'playlist', albumId: job.albumId || null, useSpotify: useSpotify,
+            entries: entries, index: i + 1, done: done, failed: failed
+        });
     }
 
     dlEndProgress();
+    await clearPendingJob();
     status.innerText = t('dl.playlist_done', { done: done, failed: failed });
     if (btn) btn.disabled = false;
 
@@ -309,19 +348,29 @@ function selectForDownload(item) {
 // STEP 2: DOWNLOAD (Using callApi)
 async function startDownload() {
     const useSpotify = document.getElementById('dl-spotify').checked;
-    const status = document.getElementById('dl-status');
-    
     if (dlAlbumId) {
         await startAlbumDownload(selectedYTItem);
         return;
     }
-
-    status.innerText = '';
+    document.getElementById('dl-status').innerText = '';
     document.getElementById('dl-step-2').style.display = 'none';
-    dlBeginProgress({ title: (selectedYTItem && selectedYTItem.title) || '' });
+    await runSingleDownload({
+        url: selectedYTItem.url,
+        title: (selectedYTItem && selectedYTItem.title) || '',
+        useSpotify: useSpotify
+    });
+}
 
-    const response = await callApi('download_track', selectedYTItem.url, useSpotify);
+async function runSingleDownload(job) {
+    const status = document.getElementById('dl-status');
+    dlBeginProgress({ title: job.title || '' });
+    await savePendingJob({
+        kind: 'track', url: job.url, title: job.title || '', useSpotify: !!job.useSpotify
+    });
+
+    const response = await callApi('download_track', job.url, !!job.useSpotify);
     dlEndProgress();
+    await clearPendingJob();
 
     if(response && response.status === "success") {
         status.innerText = "🔥 " + (response.filename || t('dl.finished'));
@@ -333,20 +382,33 @@ async function startDownload() {
 
 // Song direkt in ein eigenes Album laden: Albumname, Artist und Cover kommen mit
 async function startAlbumDownload(item) {
+    document.getElementById('dl-status').innerText = '';
+    document.getElementById('dl-step-2').style.display = 'none';
+    await runAlbumTrackDownload({
+        albumId: dlAlbumId,
+        url: item.url,
+        title: (item && item.title) || ''
+    });
+}
+
+async function runAlbumTrackDownload(job) {
     const status = document.getElementById('dl-status');
-    const album = (typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
+    const album = (job.albumId && typeof findUserAlbum === 'function') ? findUserAlbum(job.albumId) : null;
     if (!album) {
         status.innerText = t('dl.album_not_found');
+        await clearPendingJob();
         return;
     }
 
-    status.innerText = '';
-    document.getElementById('dl-step-2').style.display = 'none';
-    dlBeginProgress({ title: (item && item.title) || '' });
+    dlBeginProgress({ title: job.title || '' });
+    await savePendingJob({
+        kind: 'album_track', albumId: job.albumId, url: job.url, title: job.title || ''
+    });
 
-    const response = await callApi('download_album_track', item.url, item.title,
+    const response = await callApi('download_album_track', job.url, job.title,
         album.artist, album.name, album.cover || '');
     dlEndProgress();
+    await clearPendingJob();
 
     if (!response || response.status !== 'success') {
         status.innerText = t('dl.failed_msg', { msg: (response && response.message) || t('dl.try_other') });
@@ -359,7 +421,7 @@ async function startAlbumDownload(item) {
     if (path && !already) album.tracks.push(path);
     await saveUserAlbums();
 
-    status.innerText = t('dl.added', { title: response.title || item.title, album: album.name });
+    status.innerText = t('dl.added', { title: response.title || job.title, album: album.name });
     if (typeof refreshPlaylist === 'function') await refreshPlaylist({ silent: true });
     if (typeof renderHome === 'function') renderHome();
 
@@ -369,3 +431,35 @@ async function startAlbumDownload(item) {
         if (typeof openAlbumDetail === 'function') openAlbumDetail(albumId);
     }, 600);
 }
+
+// --- NACH NEUSTART: abgebrochenen Download fortsetzen ---
+
+async function resumePendingDownload() {
+    const job = await callApi('load_pending_download');
+    if (!job || !job.kind) return;
+    if (job.kind === 'playlist' && (!Array.isArray(job.entries) || job.entries.length === 0)) {
+        await clearPendingJob();
+        return;
+    }
+    if (typeof loadUserAlbums === 'function') {
+        try { await loadUserAlbums(); } catch (e) {}
+    }
+    dlAlbumId = job.albumId || null;
+    renderDownloaderAlbum();
+    document.getElementById('dl-input').value = '';
+    document.getElementById('dl-results').innerHTML = '';
+    document.getElementById('dl-step-2').style.display = 'none';
+    document.getElementById('dl-status').innerText = '';
+    document.getElementById('dl-modal').style.display = 'block';
+    try {
+        if (job.kind === 'track') await runSingleDownload(job);
+        else if (job.kind === 'album_track') await runAlbumTrackDownload(job);
+        else if (job.kind === 'playlist') await runPlaylistDownload(job);
+    } catch (e) {
+        dlEndProgress();
+    }
+}
+
+window.addEventListener('pywebviewready', () => {
+    setTimeout(() => { resumePendingDownload(); }, 800);
+});
