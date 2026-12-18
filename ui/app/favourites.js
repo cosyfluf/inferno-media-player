@@ -47,6 +47,7 @@ async function createNewFavourite() {
     await window.pywebview.api.save_favourites_list(favourites);
 
     renderFavouritesSidebar();
+    if (typeof renderHome === 'function') renderHome();
     closeFavModal();
     document.getElementById('fav-name-input').value = "";
     currentFavImage = null;
@@ -101,6 +102,7 @@ function showFavContextMenu(event, favId) {
             favourites = favourites.filter(f => f.id !== favId);
             await window.pywebview.api.save_favourites_list(favourites);
             renderFavouritesSidebar();
+            if (typeof renderHome === 'function') renderHome();
             if (isViewingFavourite) backToLocalFiles();
         }
         menu.remove();

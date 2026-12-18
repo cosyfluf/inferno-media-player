@@ -82,16 +82,8 @@ function setSidebarAlbumLabel(title, kind) {
 function setPlaylistLoading(isLoading) {
     const loader = document.getElementById('playlist-loader');
     const overlay = document.getElementById('library-loading');
-    const sidebar = document.getElementById('sidebar');
-    if (isLoading) {
-        if (loader) loader.style.display = 'block';
-        if (overlay) overlay.classList.add('show');
-        if (sidebar) sidebar.classList.add('loading-active');
-    } else {
-        if (loader) loader.style.display = 'none';
-        if (overlay) overlay.classList.remove('show');
-        if (sidebar) sidebar.classList.remove('loading-active');
-    }
+    if (loader) loader.style.display = 'none';
+    if (overlay) overlay.classList.toggle('show', !!isLoading);
 }
 
 function getActivePlaylist() {
@@ -104,15 +96,19 @@ function getActivePlaylist() {
     return playlist;
 }
 
-function refreshPlaylist() {
-    setPlaylistLoading(true);
-    callApi('scan_folder').then(files => {
+function refreshPlaylist(options) {
+    const silent = options === true || (options && options.silent);
+    if (!silent) setPlaylistLoading(true);
+    return callApi('scan_folder').then(files => {
         if (Array.isArray(files)) {
             renderPlaylist(files);
             const searchInput = document.getElementById('search-input');
             if (searchInput && searchInput.value) applySearchFilter(searchInput.value);
         }
-        setPlaylistLoading(false);
+        if (!silent) setPlaylistLoading(false);
+        return files;
+    }).catch(() => {
+        if (!silent) setPlaylistLoading(false);
     });
 }
 
@@ -131,6 +127,7 @@ function renderSidebarItems(tracks, mode) {
     if (sidebar) sidebar.classList.toggle('scope-active', mode === 'album');
     const container = document.getElementById('playlist');
     if (!container) return;
+    const scrollTop = container.scrollTop;
     container.innerHTML = sidebarTracks.map((f, i) => {
         const coverSrc = f.cover && f.cover !== "" ? f.cover : 'alt.png';
         const escapedPath = String(f.path || '').replace(/\\/g, '\\\\');
@@ -151,6 +148,7 @@ function renderSidebarItems(tracks, mode) {
         </div>
         `;
     }).join('');
+    container.scrollTop = scrollTop;
     filteredPlaylist = [];
     const searchInput = document.getElementById('search-input');
     if (searchInput && searchInput.value) applySearchFilter(searchInput.value);

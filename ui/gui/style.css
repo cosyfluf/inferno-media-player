@@ -465,8 +465,8 @@
             display: none;
             align-items: center;
             justify-content: center;
-            background: rgba(var(--dark-rgb), 0.78);
-            backdrop-filter: blur(2px);
+            background: transparent;
+            pointer-events: none;
         }
 
         .library-loading.show {
@@ -475,11 +475,11 @@
 
         .library-loading-box {
             text-align: center;
-            padding: 26px 36px;
-            border: 1px solid var(--t-400000);
-            border-radius: 10px;
-            background: var(--t-0a0000);
-            box-shadow: 0 0 40px rgba(var(--red-rgb), 0.18);
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
         }
 
         .library-loading-box p {
@@ -1324,6 +1324,23 @@
     border-radius: 8px;
     background: var(--t-140000);
     display: block;
+}
+
+.playlist-create-tile .playlist-create-plus {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--t-140000);
+    border: 2px dashed var(--t-400);
+    color: var(--red);
+    font-size: 52px;
+    font-weight: 300;
+    line-height: 1;
+    box-sizing: border-box;
+}
+
+.playlist-create-tile:hover .playlist-create-plus {
+    border-color: var(--red);
 }
 
 .tile-title {

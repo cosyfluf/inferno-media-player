@@ -1606,7 +1606,7 @@ class Api:
                         if last_scan:  # Skip first scan (already loaded)
                             if window:
                                 try:
-                                    window.evaluate_js('refreshPlaylist()')
+                                    window.evaluate_js('refreshPlaylist({ silent: true })')
                                 except:
                                     pass
                         last_scan = current
@@ -1706,6 +1706,7 @@ class Api:
 
     def save_favourites_list(self, fav_list):
         """Saves the entire list of favourites to the JSON file."""
+        FAV_FILE.parent.mkdir(parents=True, exist_ok=True)
         with open(FAV_FILE, 'w', encoding='utf-8') as f:
             json.dump(fav_list, f, indent=4)
         return True

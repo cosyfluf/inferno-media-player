@@ -285,6 +285,22 @@ function renderHome() {
         });
         box.appendChild(block.section);
         blocks++;
+    } else {
+        const block = makeBlock(t('block.playlists'), '', 'card-row');
+        const create = document.createElement('div');
+        create.className = 'tile playlist-create-tile';
+        const plus = document.createElement('div');
+        plus.className = 'tile-img playlist-create-plus';
+        plus.textContent = '+';
+        const label = document.createElement('div');
+        label.className = 'tile-title';
+        label.textContent = t('fav.create_playlist');
+        create.appendChild(plus);
+        create.appendChild(label);
+        create.addEventListener('click', openFavModal);
+        block.box.appendChild(create);
+        box.appendChild(block.section);
+        blocks++;
     }
 
     if (stations.length > 0) {

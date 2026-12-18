@@ -200,18 +200,15 @@ async function startPlaylistDownload(playlist) {
 
     if (album) {
         await saveUserAlbums();
-        if (typeof refreshPlaylist === 'function') await refreshPlaylist();
+        if (typeof refreshPlaylist === 'function') await refreshPlaylist({ silent: true });
         if (typeof renderHome === 'function') renderHome();
         const albumId = album.id;
         setTimeout(() => {
             closeDownloader();
             if (typeof openAlbumDetail === 'function') openAlbumDetail(albumId);
         }, 800);
-    } else {
-        setPlaylistLoading(true);
-        const newFiles = await callApi('scan_folder');
-        setPlaylistLoading(false);
-        if (newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
+    } else if (typeof refreshPlaylist === 'function') {
+        await refreshPlaylist({ silent: true });
     }
 }
 
@@ -241,10 +238,7 @@ async function startDownload() {
 
     if(response && response.status === "success") {
         status.innerText = "🔥 " + (response.filename || t('dl.finished'));
-                setPlaylistLoading(true);
-        const newFiles = await callApi('scan_folder');
-        setPlaylistLoading(false);
-        if (newFiles && Array.isArray(newFiles)) renderPlaylist(newFiles);
+        if (typeof refreshPlaylist === 'function') await refreshPlaylist({ silent: true });
     } else {
         status.innerText = t('dl.failed');
     }
@@ -277,7 +271,7 @@ async function startAlbumDownload(item) {
     await saveUserAlbums();
 
     status.innerText = t('dl.added', { title: response.title || item.title, album: album.name });
-    if (typeof refreshPlaylist === 'function') await refreshPlaylist();
+    if (typeof refreshPlaylist === 'function') await refreshPlaylist({ silent: true });
     if (typeof renderHome === 'function') renderHome();
 
     const albumId = album.id;
