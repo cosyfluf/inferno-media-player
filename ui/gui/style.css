@@ -1325,6 +1325,34 @@
     color: #666;
 }
 
+.block-all-btn {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--t-400);
+    color: #bbb;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.block-all-btn:hover {
+    color: #fff;
+    border-color: var(--red);
+    background: rgba(var(--red-rgb), 0.15);
+}
+
+.browse-list.collections-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 14px;
+    align-content: start;
+    padding: 22px 34px 40px;
+}
+
 .card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
@@ -2119,7 +2147,7 @@ body.mini-active .browse-list {
     min-width: 0;
 }
 
-#now-album-panel {
+.now-album-panel {
     width: 320px;
     flex-shrink: 0;
     height: 100vh;

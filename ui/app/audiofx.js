@@ -62,10 +62,13 @@ function applyEq() {
         if (band) band.gain.value = eqLevels[i] || 0;
     });
     document.querySelectorAll('.eq-band').forEach((row, i) => {
+        const idx = row.dataset && row.dataset.band !== undefined ? Number(row.dataset.band) : i;
+        const level = eqLevels[idx];
+        if (!Number.isFinite(level)) return;
         const value = row.querySelector('.eq-band-value');
-        if (value) value.textContent = (eqLevels[i] > 0 ? '+' : '') + eqLevels[i] + 'dB';
+        if (value) value.textContent = (level > 0 ? '+' : '') + level + 'dB';
         const input = row.querySelector('input');
-        if (input && document.activeElement !== input) input.value = eqLevels[i];
+        if (input && document.activeElement !== input) input.value = level;
     });
     saveAudioSettings();
 }
@@ -164,6 +167,7 @@ function buildEqUi() {
         EQ_FREQS.forEach((freq, i) => {
             const row = document.createElement('div');
             row.className = 'eq-band';
+            row.dataset.band = String(i);
             const label = freq >= 1000 ? (freq / 1000) + 'k' : freq + '';
             row.innerHTML = `
                 <span class="eq-band-label">${label}</span>

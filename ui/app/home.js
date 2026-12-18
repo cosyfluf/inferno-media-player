@@ -5,6 +5,7 @@ let browseTracks = [];
 let browseTitle = '';
 let browseKind = '';
 let browseTitleKey = '';
+let browseMode = 'tracks';
 
 function homeNormPath(p) { return String(p || '').replace(/\\/g, '/'); }
 
@@ -196,7 +197,7 @@ function openAlbumEntry(album) {
 const HOME_TILE_LIMIT = 30;
 
 // Eine Sektion mit Kopfzeile. Wird nur gebaut, wenn es Inhalte gibt.
-function makeBlock(title, metaText, gridClass) {
+function makeBlock(title, metaText, gridClass, actionLabel, actionFn) {
     const section = document.createElement('section');
     section.className = 'home-block';
 
@@ -210,6 +211,13 @@ function makeBlock(title, metaText, gridClass) {
         meta.className = 'block-meta';
         meta.textContent = metaText;
         head.appendChild(meta);
+    }
+    if (actionLabel && actionFn) {
+        const btn = document.createElement('button');
+        btn.className = 'block-all-btn';
+        btn.textContent = actionLabel;
+        btn.addEventListener('click', actionFn);
+        head.appendChild(btn);
     }
     section.appendChild(head);
 
@@ -257,7 +265,8 @@ function renderHome() {
     }
 
     if (artists.length > 0) {
-        const block = makeBlock(t('block.artists'), t('meta.artists', { n: artists.length }), 'card-row');
+        const block = makeBlock(t('block.artists'), t('meta.artists', { n: artists.length }), 'card-row',
+            t('browse.all_artists'), openAllArtists);
         artists.slice(0, HOME_TILE_LIMIT).forEach(a => {
             block.box.appendChild(homeTile(a.cover, a.name, t('home.songs_count', { n: a.tracks.length }),
                 () => openBrowse(a.name, a.tracks, 'Artist')));
@@ -267,7 +276,8 @@ function renderHome() {
     }
 
     if (albums.length > 0) {
-        const block = makeBlock(t('block.albums'), t('meta.albums', { n: albums.length }), 'card-row');
+        const block = makeBlock(t('block.albums'), t('meta.albums', { n: albums.length }), 'card-row',
+            t('browse.all_albums'), openAllAlbums);
         albums.slice(0, HOME_TILE_LIMIT).forEach(a => {
             block.box.appendChild(homeTile(a.cover, a.name,
                 (a.artist || t('browse.various')) + ' | ' + t('home.songs_count', { n: a.tracks.length }),
@@ -347,6 +357,7 @@ function homeKindText(kind) {
 }
 
 function openBrowse(title, tracks, kind, titleKey) {
+    browseMode = 'tracks';
     browseTracks = tracks || [];
     browseTitle = title || '';
     browseKind = kind || 'List';
@@ -356,6 +367,11 @@ function openBrowse(title, tracks, kind, titleKey) {
         setSidebarAlbumScope(browseTracks, browseTitle, true, 'Album');
     }
 
+    const listBox = document.getElementById('browse-list');
+    if (listBox) listBox.className = 'browse-list';
+    const playAll = document.getElementById('browse-play-all');
+    if (playAll) playAll.style.display = '';
+
     document.getElementById('browse-title').textContent = browseTitle;
     document.getElementById('browse-sub').textContent = t('home.songs_count', { n: browseTracks.length }) + (kind ? ' | ' + homeKindText(kind) : '');
     renderBrowseList();
@@ -363,6 +379,44 @@ function openBrowse(title, tracks, kind, titleKey) {
     document.getElementById('home-view').classList.remove('open');
     document.getElementById('browse-view').classList.add('open');
 }
+
+// Alle Artists oder alle Alben als Kachel-Liste
+function openBrowseCollection(mode) {
+    const isArtists = mode === 'artists';
+    const items = isArtists ? homeArtists() : homeAlbums();
+    browseMode = mode;
+    browseTracks = [];
+    browseKind = isArtists ? 'Artist' : 'Album';
+    browseTitleKey = isArtists ? 'browse.all_artists' : 'browse.all_albums';
+    browseTitle = t(browseTitleKey);
+    homeActiveTracks = [];
+
+    document.getElementById('browse-title').textContent = browseTitle;
+    document.getElementById('browse-sub').textContent = t(isArtists ? 'meta.artists' : 'meta.albums', { n: items.length });
+    const playAll = document.getElementById('browse-play-all');
+    if (playAll) playAll.style.display = 'none';
+
+    const listBox = document.getElementById('browse-list');
+    listBox.className = 'browse-list collections-grid';
+    listBox.innerHTML = '';
+    if (items.length === 0) homeEmpty(listBox, t('browse.empty'));
+    items.forEach(a => {
+        if (isArtists) {
+            listBox.appendChild(homeTile(a.cover, a.name, t('home.songs_count', { n: a.tracks.length }),
+                () => openBrowse(a.name, a.tracks, 'Artist')));
+        } else {
+            listBox.appendChild(homeTile(a.cover, a.name,
+                (a.artist || t('browse.various')) + ' | ' + t('home.songs_count', { n: a.tracks.length }),
+                () => openAlbumEntry(a)));
+        }
+    });
+
+    document.getElementById('home-view').classList.remove('open');
+    document.getElementById('browse-view').classList.add('open');
+}
+
+function openAllArtists() { openBrowseCollection('artists'); }
+function openAllAlbums() { openBrowseCollection('albums'); }
 
 function renderBrowseList() {
     const box = document.getElementById('browse-list');
@@ -609,8 +663,14 @@ window.addEventListener('language-changed', () => {
     if (browse && browse.classList.contains('open')) {
         if (browseTitleKey) browseTitle = t(browseTitleKey);
         document.getElementById('browse-title').textContent = browseTitle;
-        document.getElementById('browse-sub').textContent = t('home.songs_count', { n: browseTracks.length }) +
-            (browseKind ? ' | ' + homeKindText(browseKind) : '');
+        if (browseMode === 'artists' || browseMode === 'albums') {
+            const items = browseMode === 'artists' ? homeArtists() : homeAlbums();
+            document.getElementById('browse-sub').textContent =
+                t(browseMode === 'artists' ? 'meta.artists' : 'meta.albums', { n: items.length });
+        } else {
+            document.getElementById('browse-sub').textContent = t('home.songs_count', { n: browseTracks.length }) +
+                (browseKind ? ' | ' + homeKindText(browseKind) : '');
+        }
     }
     setTagScope(tagScope.mode, tagScope.paths);
 });
