@@ -257,8 +257,10 @@ function renderNowAlbumPanel() {
         const dur = tr.duration ? fmt(tr.duration) : '';
         return `
         <div class="now-album-item${active ? ' active' : ''}" data-path="${sidebarAttr(sidebarPathKey(tr.path))}" onclick="selectNowAlbumTrack(${i})">
-            <span class="now-album-num">${i + 1}</span>
-            <img src="${cover}" onerror="this.onerror=null;this.src='alt.png'" alt="">
+            <div class="now-album-thumb">
+                <img src="${cover}" onerror="this.onerror=null;this.src='alt.png'" alt="">
+                <span class="now-album-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+            </div>
             <div class="now-album-text">
                 <div class="now-album-name">${sidebarAttr(tr.name || tr.filename || '')}</div>
                 <div class="now-album-artist">${sidebarAttr(tr.artist || t('browse.unknown_artist'))}</div>
