@@ -1852,6 +1852,35 @@ body.mini-active .browse-list {
 }
 
 /* ================= AUDIO FX: EQ + MASTER ================= */
+.settings-eq-presets {
+    max-width: 520px;
+    margin-top: 12px;
+}
+
+.settings-eq-presets .eq-preset {
+    font-size: 11px;
+    padding: 8px 0;
+}
+
+.settings-eq-bands {
+    max-width: 520px;
+    margin-top: 4px;
+}
+
+.settings-eq-bands .eq-band {
+    margin-bottom: 10px;
+}
+
+.settings-eq-bands .eq-band-label {
+    width: 44px;
+    font-size: 11px;
+}
+
+.settings-eq-bands .eq-band-value {
+    width: 44px;
+    font-size: 11px;
+}
+
 .vol-tag {
     font-size: 9px;
     letter-spacing: 1px;

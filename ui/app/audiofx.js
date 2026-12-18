@@ -17,6 +17,7 @@ let eqBands = [];        // Biquad-Filter
 let masterGain = null;   // Master-Lautstaerke
 let masterVolume = 1;
 let eqLevels = [0, 0, 0, 0, 0, 0, 0];
+let eqPreset = 'flat';   // 'flat' = Default, Presetname oder null = persoenlich
 let botVolume = 1;
 
 // Kette: Quelle -> EQ -> Analyser -> Master -> Ausgang
@@ -60,17 +61,18 @@ function applyEq() {
     eqBands.forEach((band, i) => {
         if (band) band.gain.value = eqLevels[i] || 0;
     });
-    document.querySelectorAll('#eq-bands .eq-band').forEach((row, i) => {
+    document.querySelectorAll('.eq-band').forEach((row, i) => {
         const value = row.querySelector('.eq-band-value');
         if (value) value.textContent = (eqLevels[i] > 0 ? '+' : '') + eqLevels[i] + 'dB';
         const input = row.querySelector('input');
-        if (input) input.value = eqLevels[i];
+        if (input && document.activeElement !== input) input.value = eqLevels[i];
     });
     saveAudioSettings();
 }
 
 function setEqBand(index, db) {
     eqLevels[index] = Math.max(-12, Math.min(12, Number(db) || 0));
+    eqPreset = null;
     markActivePreset(null);
     applyEq();
 }
@@ -79,6 +81,7 @@ function setEqPreset(name) {
     const preset = EQ_PRESETS[name];
     if (!preset) return;
     eqLevels = preset.slice();
+    eqPreset = name;
     applyEq();
     markActivePreset(name);
 }
@@ -122,10 +125,11 @@ function setBotVolume(value) {
     saveAudioSettings();
 }
 
+// Wird nur im localStorage des jeweiligen Nutzers gespeichert, nicht im Repo.
 function saveAudioSettings() {
     try {
         localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify({
-            master: masterVolume, eq: eqLevels, bot: botVolume
+            master: masterVolume, eq: eqLevels, preset: eqPreset, bot: botVolume
         }));
     } catch (e) {}
 }
@@ -137,31 +141,38 @@ function loadAudioSettings() {
         if (Array.isArray(saved.eq) && saved.eq.length === EQ_FREQS.length) {
             eqLevels = saved.eq.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)));
         }
+        if (typeof saved.preset === 'string' && EQ_PRESETS[saved.preset]) {
+            eqPreset = saved.preset;
+        } else {
+            eqPreset = null;
+        }
         if (saved.bot !== undefined) botVolume = Math.max(0, Math.min(2, Number(saved.bot) || 0));
     }
     setMasterVolume(saved && saved.master !== undefined ? saved.master : 1);
     applyEq();
-    markActivePreset(null);
+    markActivePreset(eqPreset);
     const botSlider = document.getElementById('bot-vol-slider');
     if (botSlider) botSlider.value = botVolume;
     setBotVolume(botVolume);
 }
 
 function buildEqUi() {
-    const box = document.getElementById('eq-bands');
-    if (!box) return;
-    box.innerHTML = '';
-    EQ_FREQS.forEach((freq, i) => {
-        const row = document.createElement('div');
-        row.className = 'eq-band';
-        const label = freq >= 1000 ? (freq / 1000) + 'k' : freq + '';
-        row.innerHTML = `
-            <span class="eq-band-label">${label}</span>
-            <input type="range" min="-12" max="12" step="1" value="${eqLevels[i]}">
-            <span class="eq-band-value"></span>`;
-        const input = row.querySelector('input');
-        input.addEventListener('input', (e) => setEqBand(i, e.target.value));
-        box.appendChild(row);
+    ['eq-bands', 'settings-eq-bands'].forEach((id) => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.innerHTML = '';
+        EQ_FREQS.forEach((freq, i) => {
+            const row = document.createElement('div');
+            row.className = 'eq-band';
+            const label = freq >= 1000 ? (freq / 1000) + 'k' : freq + '';
+            row.innerHTML = `
+                <span class="eq-band-label">${label}</span>
+                <input type="range" min="-12" max="12" step="1" value="${eqLevels[i]}">
+                <span class="eq-band-value"></span>`;
+            const input = row.querySelector('input');
+            input.addEventListener('input', (e) => setEqBand(i, e.target.value));
+            box.appendChild(row);
+        });
     });
 }
 

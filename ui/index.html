@@ -349,6 +349,17 @@
                     <label class="label-main" data-i18n="settings.master_volume">MASTER VOLUME</label>
                     <input type="range" class="discord-range" id="settings-volume" min="0" max="1" step="0.01" value="0.8" oninput="setMasterVolume(this.value)">
                 </div>
+                <div class="setting-block-vertical">
+                    <label class="label-main" data-i18n="settings.equalizer">EQUALIZER</label>
+                    <p class="desc-main" data-i18n="settings.equalizer_desc">Use the default EQ or set your own bands. Your settings are saved on this device.</p>
+                    <div class="eq-presets settings-eq-presets">
+                        <button class="eq-preset" data-preset="flat" onclick="setEqPreset('flat')" data-i18n="eq.default">DEFAULT</button>
+                        <button class="eq-preset" data-preset="bass" onclick="setEqPreset('bass')">BASS</button>
+                        <button class="eq-preset" data-preset="vocal" onclick="setEqPreset('vocal')">VOCAL</button>
+                        <button class="eq-preset" data-preset="rock" onclick="setEqPreset('rock')">ROCK</button>
+                    </div>
+                    <div id="settings-eq-bands" class="settings-eq-bands"></div>
+                </div>
             </section>
 
             <!-- TAB: APPEARANCE -->
