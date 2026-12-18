@@ -720,7 +720,7 @@
         .controls {
             width: 85%;
             max-width: 700px;
-            background: rgba(15, 0, 0, 0.9);
+            background: rgba(var(--dark-rgb), 0.9);
             padding: 25px;
             border-radius: 25px;
             border: 1px solid var(--t-500);
