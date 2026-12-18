@@ -57,6 +57,7 @@ async function createNewFavourite() {
 
 function renderFavouritesSidebar() {
     const container = document.getElementById('favourites-list');
+    if (!container) return;
     container.innerHTML = favourites.map(fav => `
         <div class="fav-item" onclick="viewFavourite(${fav.id})" oncontextmenu="showFavContextMenu(event, ${fav.id})">
             <img src="${fav.image}">
@@ -204,7 +205,8 @@ async function viewFavourite(id) {
 
     isViewingFavourite = true;
     currentFavId = fav.id;
-    document.getElementById('back-to-local').style.display = 'inline';
+    const backBtn = document.getElementById('back-to-local');
+    if (backBtn) backBtn.style.display = 'inline';
 
     const tracks = [];
     for (let path of fav.tracks) {
@@ -239,6 +241,7 @@ async function viewFavourite(id) {
 
 function renderFavouriteTracks(tracks, favId) {
     const container = document.getElementById('playlist');
+    if (!container) return;
     container.innerHTML = tracks.map((f, i) => {
         const coverSrc = f.cover && f.cover !== "" ? f.cover : 'alt.png';
         const escapedPath = f.path.replace(/\\/g, '\\\\');
@@ -274,7 +277,8 @@ async function backToLocalFiles() {
     currentFavTracks = [];
     if (typeof homeActiveTracks !== 'undefined') homeActiveTracks = [];
     if (typeof clearSidebarAlbumScope === 'function') clearSidebarAlbumScope();
-    document.getElementById('back-to-local').style.display = 'none';
+    const backBtn = document.getElementById('back-to-local');
+    if (backBtn) backBtn.style.display = 'none';
     document.getElementById('title').innerText = t('player.ready_title');
     document.getElementById('details').innerText = t('player.ready_details');
 

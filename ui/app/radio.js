@@ -25,6 +25,7 @@ function toggleRadioList() {
 
 function renderRadioList() {
     const container = document.getElementById('radio-list');
+    if (!container) return;
     container.innerHTML = radioList.map((r, i) => {
         const img = r.image && r.image.startsWith('http') ? r.image : 'alt.png';
         const b64img = r.image && r.image.startsWith('data:') ? r.image : null;

@@ -221,6 +221,24 @@ function renderPlaylist(files) {
 
 // --- RECHTE LISTE: Songs des aktuellen Albums ---
 
+const NOW_ALBUM_COLLAPSED_KEY = 'inferno_now_album_collapsed';
+let nowAlbumPanelCollapsed = false;
+try { nowAlbumPanelCollapsed = localStorage.getItem(NOW_ALBUM_COLLAPSED_KEY) === '1'; } catch (e) {}
+
+function applyNowAlbumCollapsed() {
+    const panel = document.getElementById('now-album-panel');
+    if (!panel) return;
+    panel.classList.toggle('collapsed', nowAlbumPanelCollapsed);
+    const btn = document.getElementById('now-album-toggle');
+    if (btn) btn.setAttribute('aria-expanded', nowAlbumPanelCollapsed ? 'false' : 'true');
+}
+
+function toggleNowAlbumPanel(force) {
+    nowAlbumPanelCollapsed = force === undefined ? !nowAlbumPanelCollapsed : !!force;
+    try { localStorage.setItem(NOW_ALBUM_COLLAPSED_KEY, nowAlbumPanelCollapsed ? '1' : '0'); } catch (e) {}
+    applyNowAlbumCollapsed();
+}
+
 function nowAlbumScope() {
     if (typeof isViewingFavourite !== 'undefined' && isViewingFavourite) return null;
     if (!sidebarAlbumScope) return null;
@@ -234,6 +252,7 @@ function renderNowAlbumPanel() {
     const titleEl = document.getElementById('now-album-title');
     const subEl = document.getElementById('now-album-sub');
     if (!panel || !list) return;
+    applyNowAlbumCollapsed();
     const scope = nowAlbumScope();
     if (!scope || !Array.isArray(scope.tracks) || scope.tracks.length === 0) {
         panel.classList.remove('show');

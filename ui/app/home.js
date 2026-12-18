@@ -501,16 +501,6 @@ function openAllSongs() {
 
 // --- VIEW SWITCHING ---
 
-function setSidebarCollapsed(hidden) {
-    const sidebar = document.getElementById('sidebar');
-    const arrow = document.getElementById('sidebar-toggle');
-    if (sidebar) sidebar.classList.toggle('hidden', hidden);
-    if (arrow) arrow.classList.toggle('collapsed', hidden);
-}
-
-// Start mit eingeklappter Seitenleiste. Danach entscheidet nur noch der Nutzer.
-setSidebarCollapsed(true);
-
 function openHome() {
     renderHome();
     document.getElementById('browse-view').classList.remove('open');

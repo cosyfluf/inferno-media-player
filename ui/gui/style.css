@@ -2148,6 +2148,7 @@ body.mini-active .browse-list {
 }
 
 .now-album-panel {
+    position: relative;
     width: 320px;
     flex-shrink: 0;
     height: 100vh;
@@ -2156,6 +2157,61 @@ body.mini-active .browse-list {
     background: var(--t-0a0000);
     border-left: 1px solid var(--t-300);
     z-index: 100;
+    overflow: hidden;
+    transition: width 0.25s ease;
+}
+
+.now-album-panel.collapsed {
+    width: 42px;
+}
+
+.now-album-panel.collapsed .now-album-head {
+    padding: 14px 0;
+    border-bottom: none;
+}
+
+.now-album-panel.collapsed .now-album-head::after,
+.now-album-panel.collapsed .now-album-title,
+.now-album-panel.collapsed .now-album-sub,
+.now-album-panel.collapsed .now-album-list {
+    display: none;
+}
+
+.now-album-toggle {
+    position: absolute;
+    top: 22px;
+    left: 12px;
+    z-index: 5;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--t-150000);
+    color: #ddd;
+    border: 1px solid var(--t-400);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.now-album-toggle:hover {
+    color: #fff;
+    border-color: var(--red);
+}
+
+.now-album-toggle svg {
+    transition: transform 0.25s ease;
+}
+
+.now-album-panel.collapsed .now-album-toggle {
+    top: 58px;
+    left: 5px;
+}
+
+.now-album-panel.collapsed .now-album-toggle svg {
+    transform: rotate(180deg);
 }
 
 .now-album-panel.show {
@@ -2186,7 +2242,7 @@ body.mini-active .browse-list {
 }
 
 .now-album-title {
-    padding-right: 78px;
+    padding-left: 48px;
     font-size: 16px;
     font-weight: bold;
     letter-spacing: 1px;

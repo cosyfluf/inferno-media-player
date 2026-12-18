@@ -25,6 +25,13 @@ function setupVisualizer(elem) {
     if (!analyser) {
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
+        // Falls audiofx.js fehlt: direkt mit dem Ausgang verbinden, damit Ton hörbar bleibt
+        if (typeof ensureAudioGraph !== 'function') {
+            try {
+                analyser.connect(audioCtx.destination);
+                analyser._infernoDirectOut = true;
+            } catch (e) {}
+        }
         draw();
     }
     const target = typeof getEqInput === 'function' ? getEqInput() : analyser;

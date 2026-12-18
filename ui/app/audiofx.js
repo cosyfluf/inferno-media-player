@@ -44,6 +44,10 @@ function ensureAudioGraph() {
         masterGain = audioCtx.createGain();
         masterGain.gain.value = masterVolume;
         node.connect(analyser);
+        if (analyser._infernoDirectOut) {
+            try { analyser.disconnect(audioCtx.destination); } catch (e) {}
+            analyser._infernoDirectOut = false;
+        }
         analyser.connect(masterGain);
         masterGain.connect(audioCtx.destination);
         applyEq();
@@ -180,7 +184,11 @@ function buildEqUi() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+let audioFxInited = false;
+
+function initAudioFx() {
+    if (audioFxInited) return;
+    audioFxInited = true;
     buildEqUi();
 
     ['volume-slider', 'settings-volume', 'mini-volume'].forEach((id) => {
@@ -192,7 +200,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (botSlider) botSlider.addEventListener('input', (e) => setBotVolume(e.target.value));
 
     loadAudioSettings();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAudioFx);
+} else {
+    initAudioFx();
+}
 
 // Der Bot kann nach dem Laden dazukommen: Pegel dann nachschicken
 window.addEventListener('pywebviewready', () => {
