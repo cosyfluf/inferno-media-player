@@ -913,6 +913,46 @@
             color: var(--red);
         }
 
+        .dl-progress {
+            margin-top: 15px;
+        }
+
+        .dl-progress-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .dl-progress-stage {
+            color: #ddd;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dl-progress-eta {
+            color: #888;
+            white-space: nowrap;
+        }
+
+        .dl-progress-track {
+            height: 8px;
+            border-radius: 4px;
+            background: var(--t-200);
+            border: 1px solid var(--t-400);
+            overflow: hidden;
+        }
+
+        .dl-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--dark-red), var(--red));
+            transition: width 0.3s ease;
+        }
+
         .dl-playlist-bar {
             display: flex;
             align-items: center;

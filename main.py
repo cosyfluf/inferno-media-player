@@ -945,6 +945,8 @@ class Api:
         self._library_cache_root = None
         self._scan_state = {"running": False, "phase": "idle", "total": 0, "done": 0, "started": 0.0}
         self._scan_lock = threading.Lock()
+        self._dl_progress = {"active": False, "stage": "idle", "title": "", "percent": 0.0, "eta": None, "started": 0.0}
+        self._dl_lock = threading.Lock()
         
         discord_id = DISCORD_CLIENT_ID or self._config.get("discord_client_id", "YOUR_DISCORD_ID")
         self._discord = DiscordManager(discord_id)
@@ -1049,12 +1051,71 @@ class Api:
             "custom_themes": self._config.get("custom_themes", []),
         }
 
+    def _dl_update(self, stage=None, title=None, percent=None, eta=None, reset=False):
+        with self._dl_lock:
+            if reset:
+                self._dl_progress = {"active": True, "stage": stage or "info", "title": title or "",
+                                     "percent": 0.0, "eta": None, "started": time.time()}
+                return
+            if stage is not None:
+                self._dl_progress["stage"] = stage
+                if stage != "downloading":
+                    self._dl_progress["eta"] = None
+            if title is not None:
+                self._dl_progress["title"] = title
+            if percent is not None:
+                self._dl_progress["percent"] = max(0.0, min(100.0, float(percent)))
+            if eta is not None:
+                self._dl_progress["eta"] = eta
+
+    def _dl_finish(self):
+        with self._dl_lock:
+            self._dl_progress["active"] = False
+            self._dl_progress["stage"] = "done"
+            self._dl_progress["percent"] = 100.0
+            self._dl_progress["eta"] = None
+
+    def get_download_progress(self):
+        with self._dl_lock:
+            state = dict(self._dl_progress)
+        stage = state.get("stage", "idle")
+        active = bool(state.get("active"))
+        percent = float(state.get("percent") or 0.0)
+        eta = state.get("eta")
+        if stage == "downloading" and active:
+            if eta is None and percent > 0:
+                elapsed = max(time.time() - float(state.get("started") or time.time()), 0.0)
+                eta = (elapsed / percent) * (100.0 - percent)
+        else:
+            eta = None
+        return {
+            "active": active,
+            "stage": stage,
+            "title": state.get("title", ""),
+            "percent": round(percent, 1),
+            "eta": eta,
+            "started": state.get("started", 0.0),
+        }
+
     def _progress_hook(self, d):
-        if d['status'] == 'downloading':
-            p = d.get('_percent_str', '0%').replace('%', '').strip()
+        status = d.get('status')
+        if status == 'downloading':
+            percent = None
             try:
-                if window: window.evaluate_js(f"updateDownloadProgress({p})")
-            except: pass
+                total = d.get('total_bytes') or d.get('total_bytes_estimate')
+                if total:
+                    percent = (d.get('downloaded_bytes') or 0) / total * 100
+            except Exception:
+                percent = None
+            if percent is None:
+                p = str(d.get('_percent_str', '0%')).replace('%', '').strip()
+                try:
+                    percent = float(p)
+                except Exception:
+                    percent = 0.0
+            self._dl_update(stage='downloading', percent=percent, eta=d.get('eta'))
+        elif status == 'finished':
+            self._dl_update(stage='converting', percent=100)
 
     @staticmethod
     def _seconds(value):
@@ -1311,14 +1372,17 @@ class Api:
             entries.append((artist_key, path))
 
     def download_track(self, yt_url, use_spotify=False):
+        self._dl_update(stage='info', title='', reset=True)
         try:
             info = self._extract_info_with_cookies(yt_url, {'quiet': True, 'no_warnings': True, 'ffmpeg_location': FFMPEG_PATH})
             title = info.get('title', 'Unknown')
             artist = info.get('artist') or info.get('channel') or info.get('uploader', 'Unknown Artist')
             album = info.get('album', '')
+            self._dl_update(stage='checking', title=title)
             # Song schon in der Bibliothek? Dann nichts doppelt laden.
             existing = self._find_existing_song(title, artist)
             if existing:
+                self._dl_finish()
                 return {"status": "success", "filename": os.path.splitext(os.path.basename(existing))[0],
                         "path": existing, "linked": True}
             clean_name = "".join([c for c in title if c.isalnum() or c in (' ', '.', '_')]).strip()
@@ -1337,7 +1401,9 @@ class Api:
                 'no_warnings': True,
                 'ffmpeg_location': FFMPEG_PATH,
             }
+            self._dl_update(stage='downloading', title=title, percent=0)
             self._download_with_cookies(yt_url, ydl_opts)
+            self._dl_update(stage='converting', title=title)
 
             thumb_path = None
             for ext in ['.webp', '.jpg', '.png', '.jpeg']:
@@ -1346,6 +1412,7 @@ class Api:
                     thumb_path = tp
                     break
 
+            self._dl_update(stage='tagging', title=title)
             self._apply_tags(final_path, title, artist, album, thumb_path)
             self._remember_library_song(title, artist, final_path)
 
@@ -1353,8 +1420,11 @@ class Api:
                 try: os.remove(thumb_path)
                 except: pass
 
+            self._dl_finish()
             return {"status": "success", "filename": clean_name, "path": final_path}
-        except Exception as e: return {"status": "error", "message": str(e)}
+        except Exception as e:
+            self._dl_finish()
+            return {"status": "error", "message": str(e)}
 
     def _apply_tags(self, file_path, yt_title, artist="Unknown Artist", album="", thumb_path=None,
                     cover_data=None, cover_mime=None):
@@ -1845,12 +1915,16 @@ class Api:
 
     def download_album_track(self, yt_url, title, artist, album, cover=None):
         """Laedt einen Song und schreibt Albumname, Artist und Album-Cover in die Datei."""
+        self._dl_update(stage='info', title=title or '', reset=True)
         try:
             if not yt_url:
+                self._dl_finish()
                 return {"status": "error", "message": "no url"}
+            self._dl_update(stage='checking', title=title or '')
             # Song schon in einem anderen Album? Dann nur verlinken, nicht neu laden.
             existing = self._find_existing_song(title, artist)
             if existing:
+                self._dl_finish()
                 return {"status": "success", "path": existing,
                         "title": title or os.path.splitext(os.path.basename(existing))[0],
                         "linked": True}
@@ -1867,19 +1941,26 @@ class Api:
                 'quiet': True,
                 'no_warnings': True,
                 'ffmpeg_location': FFMPEG_PATH,
+                'progress_hooks': [self._progress_hook],
                 'postprocessors': [
                     {'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'},
                 ],
             }
+            self._dl_update(stage='downloading', title=title or '', percent=0)
             self._download_with_cookies(yt_url, ydl_opts)
+            self._dl_update(stage='converting', title=title or '')
             if not os.path.exists(final_path):
+                self._dl_finish()
                 return {"status": "error", "message": "download failed"}
             cover_data, cover_mime = cover_from_data_url(cover)
+            self._dl_update(stage='tagging', title=title or '')
             self._apply_tags(final_path, title or name, artist or 'Unknown Artist',
                              album or 'Inferno Downloads', None, cover_data, cover_mime)
             self._remember_library_song(title or name, artist or 'Unknown Artist', final_path)
+            self._dl_finish()
             return {"status": "success", "path": final_path, "title": title or name, "linked": False}
         except Exception as e:
+            self._dl_finish()
             return {"status": "error", "message": str(e)}
     
     

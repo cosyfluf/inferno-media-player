@@ -35,8 +35,88 @@ async function callApi(funcName, ...args) {
 
 let dlAlbumId = null;
 
+let dlProgressTimer = null;
+let dlProgressStarted = 0;
+let dlPlaylist = null;
+
+function dlFormatEta(seconds) {
+    const total = Math.max(1, Math.round(seconds));
+    if (total < 60) return total + ' s';
+    const min = Math.floor(total / 60);
+    const sec = total % 60;
+    return sec > 0 ? min + ' min ' + sec + ' s' : min + ' min';
+}
+
+function dlStageText(stage, title) {
+    if (stage === 'info') return title ? t('dl.stage.info_title', { title: title }) : t('dl.stage.info');
+    if (stage === 'checking') return t('dl.stage.checking');
+    if (stage === 'downloading') return title ? t('dl.stage.downloading_title', { title: title }) : t('dl.stage.downloading');
+    if (stage === 'converting') return t('dl.stage.converting');
+    if (stage === 'tagging') return t('dl.stage.tagging');
+    return t('dl.stage.info');
+}
+
+function dlUpdateProgressUi(p) {
+    const fill = document.getElementById('dl-progress-fill');
+    const stageEl = document.getElementById('dl-progress-stage');
+    const etaEl = document.getElementById('dl-progress-eta');
+    const rawPercent = Math.max(0, Math.min(100, Number(p && p.percent) || 0));
+    const stage = (p && p.stage) || 'info';
+    const title = (p && p.title) || '';
+    let overall = rawPercent;
+    let stageText = dlStageText(stage, title);
+    let eta = (p && typeof p.eta === 'number') ? p.eta : null;
+    if (dlPlaylist) {
+        const total = Math.max(1, dlPlaylist.total || 1);
+        const idx = Math.min(dlPlaylist.index || 0, total - 1);
+        const song = title || dlPlaylist.song || '';
+        overall = ((idx + rawPercent / 100) / total) * 100;
+        stageText = t('dl.playlist_progress', { n: idx + 1, total: total, song: song }) + ' \u00b7 ' + stageText;
+        eta = null;
+        if (overall > 2) {
+            const elapsed = (Date.now() - dlProgressStarted) / 1000;
+            eta = elapsed * (100 - overall) / overall;
+        }
+    }
+    if (fill) fill.style.width = overall.toFixed(1) + '%';
+    if (stageEl) stageEl.textContent = stageText;
+    if (etaEl) etaEl.textContent = (eta !== null && eta !== undefined) ? t('dl.eta', { time: dlFormatEta(eta) }) : '';
+}
+
+async function dlPollProgress() {
+    const p = await callApi('get_download_progress');
+    if (p && p.active && p.stage) dlUpdateProgressUi(p);
+}
+
+function dlBeginProgress(opts) {
+    dlPlaylist = (opts && opts.total) ? { index: opts.index || 0, total: opts.total, song: opts.song || '' } : null;
+    dlProgressStarted = Date.now();
+    const box = document.getElementById('dl-progress');
+    const fill = document.getElementById('dl-progress-fill');
+    const stageEl = document.getElementById('dl-progress-stage');
+    const etaEl = document.getElementById('dl-progress-eta');
+    if (box) box.style.display = 'block';
+    if (fill) fill.style.width = '0%';
+    if (stageEl) stageEl.textContent = dlStageText('info', (opts && opts.title) || (opts && opts.song) || '');
+    if (etaEl) etaEl.textContent = '';
+    if (dlProgressTimer) clearInterval(dlProgressTimer);
+    dlProgressTimer = setInterval(dlPollProgress, 400);
+    dlPollProgress();
+}
+
+function dlEndProgress() {
+    if (dlProgressTimer) {
+        clearInterval(dlProgressTimer);
+        dlProgressTimer = null;
+    }
+    dlPlaylist = null;
+    const box = document.getElementById('dl-progress');
+    if (box) box.style.display = 'none';
+}
+
 function openDownloader(albumId) {
     dlAlbumId = albumId || null;
+    dlEndProgress();
     document.getElementById('dl-status').innerText = '';
     document.getElementById('dl-results').innerHTML = '';
     document.getElementById('dl-step-2').style.display = 'none';
@@ -47,6 +127,7 @@ function openDownloader(albumId) {
 
 function closeDownloader() {
     document.getElementById('dl-modal').style.display = 'none';
+    dlEndProgress();
     dlAlbumId = null;
 }
 
@@ -169,12 +250,15 @@ async function startPlaylistDownload(playlist) {
     const album = (dlAlbumId && typeof findUserAlbum === 'function') ? findUserAlbum(dlAlbumId) : null;
     let done = 0;
     let failed = 0;
+    status.innerText = '';
+    dlBeginProgress({ index: 0, total: entries.length, song: entries[0].title || '' });
 
     for (let i = 0; i < entries.length; i++) {
         const item = entries[i];
-        status.innerText = t('dl.playlist_progress', {
-            n: i + 1, total: entries.length, song: item.title || ''
-        });
+        if (dlPlaylist) {
+            dlPlaylist.index = i;
+            dlPlaylist.song = item.title || '';
+        }
         let response;
         if (album) {
             response = await callApi('download_album_track', item.url, item.title,
@@ -195,6 +279,7 @@ async function startPlaylistDownload(playlist) {
         }
     }
 
+    dlEndProgress();
     status.innerText = t('dl.playlist_done', { done: done, failed: failed });
     if (btn) btn.disabled = false;
 
@@ -231,10 +316,12 @@ async function startDownload() {
         return;
     }
 
-    status.innerText = t('dl.downloading');
+    status.innerText = '';
     document.getElementById('dl-step-2').style.display = 'none';
+    dlBeginProgress({ title: (selectedYTItem && selectedYTItem.title) || '' });
 
     const response = await callApi('download_track', selectedYTItem.url, useSpotify);
+    dlEndProgress();
 
     if(response && response.status === "success") {
         status.innerText = "🔥 " + (response.filename || t('dl.finished'));
@@ -253,11 +340,13 @@ async function startAlbumDownload(item) {
         return;
     }
 
-    status.innerText = t('dl.downloading_into', { title: item.title, album: album.name });
+    status.innerText = '';
     document.getElementById('dl-step-2').style.display = 'none';
+    dlBeginProgress({ title: (item && item.title) || '' });
 
     const response = await callApi('download_album_track', item.url, item.title,
         album.artist, album.name, album.cover || '');
+    dlEndProgress();
 
     if (!response || response.status !== 'success') {
         status.innerText = t('dl.failed_msg', { msg: (response && response.message) || t('dl.try_other') });
