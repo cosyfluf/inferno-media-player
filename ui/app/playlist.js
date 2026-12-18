@@ -79,11 +79,59 @@ function setSidebarAlbumLabel(title, kind) {
     }
 }
 
+let loadingEtaTimer = null;
+
+function formatLoadingEta(seconds) {
+    if (seconds < 60) return Math.max(1, Math.round(seconds)) + ' s';
+    return Math.round(seconds / 60) + ' min';
+}
+
+function updateLoadingEta(progress) {
+    const el = document.getElementById('library-loading-eta');
+    if (!el) return;
+    if (!progress || !progress.running) {
+        el.textContent = '';
+        return;
+    }
+    const total = Number(progress.total) || 0;
+    const remaining = Number(progress.remaining) || 0;
+    if (total <= 0) {
+        el.textContent = t('loader.eta_searching');
+        return;
+    }
+    if (remaining <= 0) {
+        el.textContent = t('loader.eta_finishing');
+        return;
+    }
+    let text = t('loader.eta_remaining', { remaining: remaining, total: total });
+    if (progress.eta !== null && progress.eta !== undefined) {
+        text += ' \u00b7 ' + t('loader.eta_time', { time: formatLoadingEta(progress.eta) });
+    }
+    el.textContent = text;
+}
+
+async function pollLoadingEta() {
+    const progress = await callApi('get_scan_progress');
+    updateLoadingEta(progress);
+}
+
 function setPlaylistLoading(isLoading) {
     const loader = document.getElementById('playlist-loader');
     const overlay = document.getElementById('library-loading');
+    const eta = document.getElementById('library-loading-eta');
     if (loader) loader.style.display = 'none';
     if (overlay) overlay.classList.toggle('show', !!isLoading);
+    if (isLoading) {
+        if (eta) eta.textContent = '';
+        pollLoadingEta();
+        if (!loadingEtaTimer) loadingEtaTimer = setInterval(pollLoadingEta, 500);
+    } else {
+        if (loadingEtaTimer) {
+            clearInterval(loadingEtaTimer);
+            loadingEtaTimer = null;
+        }
+        if (eta) eta.textContent = '';
+    }
 }
 
 function getActivePlaylist() {

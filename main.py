@@ -943,6 +943,8 @@ class Api:
         self.current_path = self._config.get("default_path", str(Path.home() / "Music"))
         self._library_cache = None
         self._library_cache_root = None
+        self._scan_state = {"running": False, "phase": "idle", "total": 0, "done": 0, "started": 0.0}
+        self._scan_lock = threading.Lock()
         
         discord_id = DISCORD_CLIENT_ID or self._config.get("discord_client_id", "YOUR_DISCORD_ID")
         self._discord = DiscordManager(discord_id)
@@ -1396,12 +1398,19 @@ class Api:
         search_path = Path(folder_path_str if folder_path_str else self.current_path)
         files_list = []
         exts = ('.mp3', '.ogg', '.wav', '.mp4', '.webm')
+        with self._scan_lock:
+            self._scan_state = {"running": True, "phase": "listing", "total": 0, "done": 0, "started": time.time()}
         try:
             if not search_path.exists(): return []
             all_files = []
             for file in search_path.rglob('*'):
                 if file.suffix.lower() in exts:
                     all_files.append(str(file.absolute()))
+                    with self._scan_lock:
+                        self._scan_state["total"] = len(all_files)
+            with self._scan_lock:
+                self._scan_state["phase"] = "loading"
+                self._scan_state["total"] = len(all_files)
             with ThreadPoolExecutor(max_workers=8) as executor:
                 fut_map = {executor.submit(self._scan_single, fp): fp for fp in all_files}
                 for fut in as_completed(fut_map):
@@ -1411,8 +1420,36 @@ class Api:
                             files_list.append(result)
                     except:
                         pass
+                    with self._scan_lock:
+                        self._scan_state["done"] += 1
         except: pass
+        finally:
+            with self._scan_lock:
+                self._scan_state["running"] = False
+                self._scan_state["phase"] = "idle"
         return sorted(files_list, key=lambda x: x['name'])
+
+    def get_scan_progress(self):
+        with self._scan_lock:
+            state = dict(self._scan_state)
+        running = bool(state.get("running"))
+        total = int(state.get("total") or 0)
+        done = int(state.get("done") or 0)
+        if total > 0:
+            done = min(done, total)
+        remaining = max(total - done, 0) if total > 0 else 0
+        eta = None
+        if running and total > 0 and done > 0:
+            elapsed = max(time.time() - float(state.get("started") or time.time()), 0.0)
+            eta = (elapsed / done) * remaining
+        return {
+            "running": running,
+            "phase": state.get("phase", "idle"),
+            "total": total,
+            "done": done,
+            "remaining": remaining,
+            "eta": eta,
+        }
 
     def _scan_single(self, file_path):
         try:

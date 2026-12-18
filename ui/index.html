@@ -197,6 +197,15 @@
                 </div>
             </div>
             <div class="view-scroll">
+                <div id="library-loading" class="library-loading">
+                    <div class="library-loading-box">
+                        <div class="loader"></div>
+                        <div class="library-loading-text">
+                            <p data-i18n="loader.files">Loading files...</p>
+                            <p id="library-loading-eta" class="library-loading-eta"></p>
+                        </div>
+                    </div>
+                </div>
                 <div id="home-sections"></div>
                 <div id="home-results"></div>
             </div>
@@ -516,14 +525,6 @@
 
 
     <audio id="audio" crossorigin="auto"></audio>
-
-    <!-- Loading overlay while the music files are scanned -->
-    <div id="library-loading" class="library-loading">
-        <div class="library-loading-box">
-            <div class="loader"></div>
-            <p data-i18n="loader.files">Loading files...</p>
-        </div>
-    </div>
 
     <script>
         async function callApi(method, ...args) {

@@ -459,12 +459,10 @@
         }
 
         .library-loading {
-            position: fixed;
-            inset: 0;
-            z-index: 1500;
             display: none;
             align-items: center;
-            justify-content: center;
+            justify-content: flex-start;
+            padding: 6px 0 26px;
             background: transparent;
             pointer-events: none;
         }
@@ -474,7 +472,10 @@
         }
 
         .library-loading-box {
-            text-align: center;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            text-align: left;
             padding: 0;
             border: none;
             border-radius: 0;
@@ -482,12 +483,25 @@
             box-shadow: none;
         }
 
+        .library-loading-text {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
         .library-loading-box p {
-            margin: 12px 0 0;
+            margin: 0;
             color: #bbb;
             font-size: 12px;
             letter-spacing: 2px;
             text-transform: uppercase;
+        }
+
+        .library-loading-box p.library-loading-eta {
+            color: #777;
+            font-size: 11px;
+            letter-spacing: 1px;
+            text-transform: none;
         }
 
         /* --- MAIN PLAYER --- */

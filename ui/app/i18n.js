@@ -13,6 +13,10 @@ const I18N = {
         'radio.add': '\u2795 Add Station',
         'loader.scanning': 'Scanning Media...',
         'loader.files': 'Loading files...',
+        'loader.eta_searching': 'Searching files...',
+        'loader.eta_remaining': '{remaining} of {total} files left',
+        'loader.eta_time': 'about {time}',
+        'loader.eta_finishing': 'Finishing...',
 
         'player.ready_title': 'Ready for INFERNO?',
         'player.ready_details': 'Select a track from your playlist',
@@ -248,6 +252,10 @@ const I18N = {
         'radio.add': '\u2795 Sender hinzufügen',
         'loader.scanning': 'Medien werden gescannt...',
         'loader.files': 'Dateien werden geladen...',
+        'loader.eta_searching': 'Dateien werden gesucht...',
+        'loader.eta_remaining': 'Noch {remaining} von {total} Dateien',
+        'loader.eta_time': 'ca. {time}',
+        'loader.eta_finishing': 'Wird abgeschlossen...',
 
         'player.ready_title': 'Bereit für INFERNO?',
         'player.ready_details': 'Wähle einen Song aus deiner Playlist',
